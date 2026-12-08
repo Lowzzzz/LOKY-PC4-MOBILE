@@ -3,7 +3,7 @@
    para que Funciones, Ajustes, la activación y la conversación sigan igual. */
 (() => {
   'use strict';
-  const VERSION='0.5.0-metal-sphere4-pc1';
+  const VERSION='0.5.1-metal-sphere4-pc2';
   const $=id=>document.getElementById(id);
   const features=window.LOKY_PC4_FEATURES,live=window.LOKY_PC4_LIVE;
   const stage=document.querySelector('.pet-stage'),canvas=$('lokyMetal'),status=$('petStatus');
@@ -374,6 +374,10 @@ void main(){
 
   // Atiende las llamadas de Gemini a loky_pc en la misma conversación (sin otro micrófono ni otra conexión).
   const pcBridges=new WeakSet();
+  // Gemini a veces vuelve a pedir lo mismo justo después de recibir el resultado (el volumen subía dos veces).
+  // Si llega el mismo pedido otra vez en menos de 25 s, no se repite en la PC: se devuelve lo ya hecho.
+  const recentPc=new Map();
+  const normPc=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9ñ ]/g,' ').replace(/\b(el|la|los|las|de|del|al|a|por favor|porfa|loky|tele|televisor|television|tv)\b/g,' ').replace(/\s+/g,' ').trim();
   function installPcBridge(ws){
     if(pcBridges.has(ws))return;pcBridges.add(ws);
     ws.addEventListener('message',async ev=>{
@@ -382,9 +386,13 @@ void main(){
         if(call.name!=='loky_pc')continue;
         const text=String(call.args?.peticion||'').trim();
         announce('Pidiéndoselo a LOKY en la PC…');pulse=.8;schedule();diag('pc-ask',text.slice(0,80));
-        let response;
-        try{const r=await askPc(text);response=r.ok?{resultado:r.reply}:{error:r.reply};}
-        catch(err){response={error:err.message};}
+        let response;const key=normPc(text),prev=recentPc.get(key);
+        if(prev&&Date.now()-prev.at<25000){
+          response={resultado:prev.reply,ya_hecho:true,nota:'Esto ya se hizo hace unos segundos; no se repitió. No lo vuelvas a decir ni a pedir.'};
+        }else{
+          try{const r=await askPc(text);response=r.ok?{resultado:r.reply}:{error:r.reply};if(r.ok)recentPc.set(key,{at:Date.now(),reply:r.reply});}
+          catch(err){response={error:err.message};}
+        }
         diag('pc-result',JSON.stringify(response).slice(0,120));
         if(ws.readyState===WebSocket.OPEN)previousSend.call(ws,JSON.stringify({toolResponse:{functionResponses:[{id:call.id,name:call.name,response}]}}));
       }
@@ -400,7 +408,7 @@ void main(){
         p.setup.systemInstruction=p.setup.systemInstruction||{parts:[]};p.setup.systemInstruction.parts=p.setup.systemInstruction.parts||[];
         p.setup.tools=Array.isArray(p.setup.tools)?p.setup.tools:[];
         p.setup.tools.push({functionDeclarations:[{name:'loky_pc',description:'Pide algo a LOKY en la computadora (PC) del usuario y devuelve lo que LOKY hizo. Úsalo para todo lo que se hace en la PC o con los aparatos de la casa conectados a ella: encender/apagar o controlar la TV, poner o pausar música, subir o bajar el volumen de la PC, mandar un archivo de la PC por Telegram, tomar una captura de pantalla, abrir programas, ver el estado de la PC, recordatorios o alarmas de la PC, clima o noticias que LOKY PC maneja. Pasa la petición completa en español, con los detalles que dijo el usuario. Si la PC está apagada lo indicará.',parameters:{type:'OBJECT',properties:{peticion:{type:'STRING',description:'Lo que el usuario quiere que LOKY haga en la PC, en sus propias palabras.'}},required:['peticion']}}]});
-        p.setup.systemInstruction.parts.push({text:'Puedes controlar la PC del usuario con la herramienta loky_pc: cuando pida algo de su computadora, su TV, su música o sus archivos, llama a loky_pc y espera su resultado. Mientras esperas no inventes el resultado; luego di brevemente lo que LOKY en la PC respondió.'});
+        p.setup.systemInstruction.parts.push({text:'Puedes controlar la PC del usuario con la herramienta loky_pc: cuando pida algo de su computadora, su TV, su música o sus archivos, llama a loky_pc UNA sola vez por pedido y espera su resultado. Mientras esperas no digas nada o di solo «un momento»; no anuncies lo que vas a hacer ni inventes el resultado. Cuando llegue, dilo una sola vez, en una frase corta, y no vuelvas a llamar a loky_pc para lo mismo salvo que el usuario lo pida de nuevo.'});
         installPcBridge(this);
         p.setup.systemInstruction.parts.push({text:'Tu presencia visual en LOKY Mobile es una esfera de metal líquido, la misma de LOKY PC: cambia de color y se agita cuando escuchas, piensas y hablas. No eres una mascota ni un perro. El usuario puede tocarla o arrastrarla con el dedo.'});
         data=JSON.stringify(p);
