@@ -3,8 +3,8 @@
 
   const VERSION='0.3.2R4F7R3-personality-audio-preview';
   const DEVICE_KEY='loky_pc4_device_capability_v1';
-  const DEVICE_ENDPOINT='https://novgwydgcvlboujnmygq.supabase.co/functions/v1/loky-pc4-mobile-devices';
-  const VOICE_PREVIEW_ENDPOINT='https://novgwydgcvlboujnmygq.supabase.co/functions/v1/loky-pc4-mobile-voice-preview';
+  const DEVICE_ENDPOINT=(window.LOKY_CLOUD_BASE||'https://loky-telegram.jlmontestattoo.workers.dev/m')+'/devices';
+  const VOICE_PREVIEW_ENDPOINT=(window.LOKY_CLOUD_BASE||'https://loky-telegram.jlmontestattoo.workers.dev/m')+'/voice';
   const VOICE_PREVIEW_STATIC_BASE='./voice-previews';
   const VOICE_PREVIEW_STATIC_VERSION='0.3.2r4f7r2';
   const QR_LIB='https://cdn.jsdelivr.net/gh/davidshimjs/qrcodejs@04f46c6a0708418cb7b96fc563eacae0fbf77674/qrcode.min.js';

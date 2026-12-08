@@ -2,7 +2,7 @@
   'use strict';
 
   const VERSION='0.3.2R4F9-cloud-background-alarms';
-  const ENDPOINT='https://novgwydgcvlboujnmygq.supabase.co/functions/v1/loky-pc4-mobile-push';
+  const ENDPOINT=(window.LOKY_CLOUD_BASE||'https://loky-telegram.jlmontestattoo.workers.dev/m')+'/push';
   const DEVICE_KEY='loky_pc4_device_capability_v1';
   const STATE_KEY='loky_pc4_mobile_background_alarm_v1';
   const SYNC_KEY='loky_pc4_mobile_background_alarm_sync_v1';

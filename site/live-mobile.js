@@ -5,7 +5,7 @@
   // Desktop is read-only reference. This file is the only Mobile runtime owner
   // of mic -> attention/VAD -> Gemini Live -> PCM playback.
   const VERSION='0.3.2R4-pc4-conversation-port';
-  const TOKEN_ENDPOINT='https://novgwydgcvlboujnmygq.supabase.co/functions/v1/loky-pc4-mobile-token';
+  const TOKEN_ENDPOINT=(window.LOKY_CLOUD_BASE||'https://loky-telegram.jlmontestattoo.workers.dev/m')+'/token';
   const DEFAULT_MODEL='models/gemini-3.8-live';
   const DEVICE_KEY='loky_pc4_device_capability_v1';
   const WS_BASE='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained';
@@ -416,6 +416,13 @@
       cache:'no-store',
     });
     const data=await response.json().catch(()=>({}));
+    if(response.status===401&&data?.error==='DEVICE_UNKNOWN'){
+      // La nube no reconoce este celular (código viejo o revocado): se borra y se pide el código Owner nuevo.
+      try{localStorage.removeItem(DEVICE_KEY);}catch{}
+      refreshActivation();
+      setState('CÓDIGO NUEVO','Pega el código Owner que muestra LOKY PC en Configuración');
+      throw new Error('DEVICE_UNKNOWN');
+    }
     if(!response.ok||!data?.token)throw new Error(data?.error||`TOKEN_${response.status}`);
 
     state.token=data.token;

@@ -5,7 +5,7 @@
   const STORE_KEY='loky_pc4_language_tutor_v1';
   const STATS_KEY='loky_pc4_language_tutor_stats_v1';
   const AVATAR_URL='./language-avatar.webp?v=0.3.2r4f12r1';
-  const ASSIST_ENDPOINT='https://novgwydgcvlboujnmygq.supabase.co/functions/v1/loky-pc4-language-assist';
+  const ASSIST_ENDPOINT=(window.LOKY_CLOUD_BASE||'https://loky-telegram.jlmontestattoo.workers.dev/m')+'/assist';
   const DEVICE_KEY='loky_pc4_device_capability_v1';
   const AUTO_ASSIST_SETTLE_MS=320;
   const LIVE_READY_TIMEOUT_MS=9000;

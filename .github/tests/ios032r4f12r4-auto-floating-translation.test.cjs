@@ -131,7 +131,7 @@ vm.createContext(context);
   assert.equal(result.translation,'¿Cómo estás hoy?');
   assert.equal(result.pronunciation,'jáu ar yú tu-DÉI');
   assert.equal(fetchCalls.length,1);
-  assert(String(fetchCalls[0].url).includes('loky-pc4-language-assist'));
+  assert(String(fetchCalls[0].url).includes('/m/assist'));
   assert.equal(fetchCalls[0].options.headers['x-loky-device'],'owner-capability-token-123456789');
   const bodySent=JSON.parse(fetchCalls[0].options.body);
   assert.equal(bodySent.phrase,'How are you today?');
@@ -158,7 +158,7 @@ vm.createContext(context);
 
   assert(index.includes('<script src="./mobile-language-tutor.js?v=0.3.2r4f12r4"></script>'));
 
-  assert(src.includes("const ASSIST_ENDPOINT='https://novgwydgcvlboujnmygq.supabase.co/functions/v1/loky-pc4-language-assist'"));
+  assert(src.includes("const ASSIST_ENDPOINT=(window.LOKY_CLOUD_BASE||'https://loky-telegram.jlmontestattoo.workers.dev/m')+'/assist'"));
   assert(src.includes('const AUTO_ASSIST_SETTLE_MS=320'));
   assert(src.includes('scheduleAutoAssist(tutorText)'));
   assert(src.includes("['REPETIR','repeat']"));

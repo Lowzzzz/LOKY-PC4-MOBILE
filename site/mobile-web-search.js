@@ -2,7 +2,7 @@
   'use strict';
 
   const VERSION='0.3.2R4F10R3-turn-safe-search';
-  const ENDPOINT='https://novgwydgcvlboujnmygq.supabase.co/functions/v1/loky-pc4-mobile-search';
+  const ENDPOINT=(window.LOKY_CLOUD_BASE||'https://loky-telegram.jlmontestattoo.workers.dev/m')+'/search';
   const DEVICE_KEY='loky_pc4_device_capability_v1';
   const SEARCH_DEBOUNCE_MS=320;
   const TURN_END_POLL_MS=90;

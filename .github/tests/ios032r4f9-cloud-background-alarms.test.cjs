@@ -8,7 +8,7 @@ const index=fs.readFileSync('site/index.html','utf8');
 const planner=fs.readFileSync('site/mobile-planner.js','utf8');
 
 assert(bg.includes("const VERSION='0.3.2R4F9-cloud-background-alarms'"));
-assert(bg.includes("const ENDPOINT='https://novgwydgcvlboujnmygq.supabase.co/functions/v1/loky-pc4-mobile-push'"));
+assert(bg.includes("const ENDPOINT=(window.LOKY_CLOUD_BASE||'https://loky-telegram.jlmontestattoo.workers.dev/m')+'/push'"));
 assert(bg.includes("const DEVICE_KEY='loky_pc4_device_capability_v1'"));
 assert(bg.includes("pushManager.subscribe({"));
 assert(bg.includes("userVisibleOnly:true"));
@@ -33,7 +33,7 @@ assert(!/new\s+WebSocket\s*\(/.test(bg));
 assert(!/LOKY_PC4_LIVE/.test(bg));
 assert(!/speechSynthesis/.test(bg));
 
-assert(sw.includes("const VERSION='loky-pc4-mobile-ios-0.3.2-mascota-m2-compact-motion1-actions1-lifecycle1-store1-navglass1'"));
+assert(sw.includes("const VERSION='loky-pc4-mobile-ios-0.3.2-mascota-m2-compact-motion1-actions1-lifecycle1-store1-navglass1-cloudflare1'"));
 assert(sw.includes("'./mobile-background-alarm.js'"));
 assert(sw.includes("self.addEventListener('push'"));
 assert(sw.includes("self.registration.showNotification"));

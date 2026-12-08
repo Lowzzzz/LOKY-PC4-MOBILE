@@ -1,4 +1,4 @@
-const VERSION='loky-pc4-mobile-ios-0.3.2-mascota-m2-compact-motion1-actions1-lifecycle1-store1-navglass1';
+const VERSION='loky-pc4-mobile-ios-0.3.2-mascota-m2-compact-motion1-actions1-lifecycle1-store1-navglass1-cloudflare1';
 const CACHE=`${VERSION}-shell`;
 const SHELL=[
   './','./index.html','./mobile.css','./pet-mobile.css','./pet-commands.js','./pet-renderer.js','./pet-mobile.js?v=nav3',
@@ -8,7 +8,7 @@ const SHELL=[
   './pet-assets/manifest.json','./pet-assets/reposo.webp','./pet-assets/room-mobile.webp','./app.js','./live-mobile.js',
   './ios-audio-stability.js','./mobile-features.js','./mobile-settings-plus.js','./mobile-background-alarm.js',
   './mobile-noise-guard.js','./mobile-seismic.js','./mobile-earth-reference.js',
-  './earth-geometry-r4f6.json','./manifest.webmanifest','./icons/icon-180.png','./icons/icon-512.png'
+  './loky-cloud.js?v=cf1','./earth-geometry-r4f6.json','./manifest.webmanifest','./icons/icon-180.png','./icons/icon-512.png'
 ];
 
 self.addEventListener('install',event=>{
@@ -42,7 +42,7 @@ self.addEventListener('fetch',event=>{
 
   const runtimeAsset=
     event.request.mode==='navigate'||
-    /\/(index\.html|pet-store\.css|pet-store-model\.js|pet-store\.js|pet-mobile\.css|pet-commands\.js|pet-renderer\.js|pet-mobile\.js|app\.js|live-mobile\.js|ios-audio-stability\.js|sphere-mobile\.js|mobile-features\.js|mobile-settings-plus\.js|mobile-background-alarm\.js|mobile-noise-guard\.js|mobile-seismic\.js|mobile-earth-reference\.js|earth-geometry-r4f6\.json|mobile\.css|version\.json|manifest\.webmanifest)$/.test(url.pathname);
+    /\/(index\.html|pet-store\.css|pet-store-model\.js|pet-store\.js|pet-mobile\.css|pet-commands\.js|pet-renderer\.js|pet-mobile\.js|app\.js|live-mobile\.js|ios-audio-stability\.js|sphere-mobile\.js|mobile-features\.js|mobile-settings-plus\.js|mobile-background-alarm\.js|mobile-noise-guard\.js|mobile-seismic\.js|mobile-earth-reference\.js|loky-cloud\.js|mobile-actions\.js|mobile-planner\.js|mobile-web-search\.js|mobile-language-tutor\.js|mobile-language-avatar-owner3d\.js|earth-geometry-r4f6\.json|mobile\.css|version\.json|manifest\.webmanifest)$/.test(url.pathname);
 
   if(runtimeAsset||/\/pet-navigation\.(css|js)$/.test(url.pathname)){
     event.respondWith(networkFirst(event.request));

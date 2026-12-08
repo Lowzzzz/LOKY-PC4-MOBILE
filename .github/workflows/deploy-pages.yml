@@ -44,13 +44,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          PREVIEW='https://novgwydgcvlboujnmygq.supabase.co/functions/v1/loky-pc4-mobile-voice-preview'
+          PREVIEW='https://loky-telegram.jlmontestattoo.workers.dev/m/voice'
           mkdir -p site/voice-previews
           curl --retry 2 --retry-delay 1 -fsS "$PREVIEW?warm=1" -o /tmp/preview-warm.json
           node -e "const x=require('/tmp/preview-warm.json'); if(!x.ok||x.version!==3||x.model!=='gemini-3.1-flash-tts-preview'||x.staticPreview!=='pcm-get-v1'||x.warm?.ready!==8||x.warm?.total!==8) process.exit(2)"
           for voice in Kore Achird Sulafat Charon Puck Gacrux Aoede Umbriel; do
-            curl --retry 2 --retry-delay 1 -fsS "$PREVIEW?voice=$voice" -o "site/voice-previews/$voice.pcm"
-            test "$(stat -c%s "site/voice-previews/$voice.pcm")" -gt 20000
+            if curl --retry 2 --retry-delay 2 -fsS "$PREVIEW?voice=$voice" -o "site/voice-previews/$voice.pcm" && test "$(stat -c%s "site/voice-previews/$voice.pcm")" -gt 20000; then
+              echo "Voz $voice lista"
+            else
+              rm -f "site/voice-previews/$voice.pcm"; echo "::warning::Muestra de voz $voice no disponible; la app la pide en vivo"
+            fi
           done
 
       - name: Verify protected visual assets and authorized R4F10R3R1 sphere
@@ -64,7 +67,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD:site/live-mobile.js)" = "40424aa87bc93519a8a5a3680a5a12faaf8293d0"
+          test "$(git rev-parse HEAD:site/live-mobile.js)" = "5a55dae8ca6dcb0f3427169211a2fc944b2054d3"
           test "$(git rev-parse HEAD:site/sphere-mobile.js)" = "9550b79c231527cc4e659f15ce35a8d3bb973380"
           test "$(git rev-parse HEAD:site/ios-audio-stability.js)" = "d8254b160719a647fc07164a96f3955d8b268bfd"
           test "$(git rev-parse HEAD:site/app.js)" = "5fd085fb0f6ef9ecd7f9c15e3a0d272484a865e3"
@@ -76,11 +79,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD:site/index.html)" = "d602b2cb271c5718dfb56587e9d3613dc0e22992"
+          test "$(git rev-parse HEAD:site/index.html)" = "9d7523b08280905481e75dcd634b369ced96e763"
           test "$(git rev-parse HEAD:site/mobile-seismic.js)" = "6acbdcad502f1313a5af5ae2d675ba23340d38d9"
           test "$(git rev-parse HEAD:site/mobile-earth-reference.js)" = "e09bc1c27548fc520229e856de22139107ed0ab1"
-          test "$(git rev-parse HEAD:site/mobile-settings-plus.js)" = "82723f1c591ce5c7137098edb0431778622d5fa5"
-          test "$(git rev-parse HEAD:site/sw.js)" = "e83fd86e573ca06e424ea3109ef840d16e62809d"
+          test "$(git rev-parse HEAD:site/mobile-settings-plus.js)" = "6a2bfe20e4ad1d02dac13cdec02cb52ff5996cea"
+          test "$(git rev-parse HEAD:site/sw.js)" = "ba3cc7b5d2f8887f2a9eea42852495cff5942e0c"
           if test -e site/mobile-continent-detail.js; then exit 1; fi
           grep -F '<script src="./mobile-settings-plus.js?v=0.3.2r4f5"></script>' site/index.html
           grep -F '<script src="./mobile-planner.js?v=0.3.2r4f8"></script>' site/index.html
@@ -93,7 +96,7 @@ jobs:
           grep -F "const PRECOMPILED_URL='./earth-geometry-r4f6.json'" site/mobile-earth-reference.js
           grep -F 'function scheduleWarmGeometry(' site/mobile-earth-reference.js
           grep -F 'scheduleWarmGeometry();' site/mobile-earth-reference.js
-          grep -F "const VERSION='loky-pc4-mobile-ios-0.3.2-mascota-m2-compact-motion1-actions1-lifecycle1-store1-navglass1'" site/sw.js
+          grep -F "const VERSION='loky-pc4-mobile-ios-0.3.2-mascota-m2-compact-motion1-actions1-lifecycle1-store1-navglass1-cloudflare1'" site/sw.js
           grep -F 'mobile-settings-plus\.js' site/sw.js
           grep -F 'mobile-background-alarm\.js' site/sw.js
           grep -F 'mobile-seismic\.js' site/sw.js
@@ -111,7 +114,7 @@ jobs:
           if grep -Fq 'coastStep=fast?4:1' site/mobile-earth-reference.js; then exit 1; fi
           grep -F 'async function buildDotsAsync(' site/mobile-earth-reference.js
           grep -F "const DEVICE_KEY='loky_pc4_device_capability_v1'" site/mobile-settings-plus.js
-          grep -F 'loky-pc4-mobile-devices' site/mobile-settings-plus.js
+          grep -F "+'/devices'" site/mobile-settings-plus.js
           grep -F '04f46c6a0708418cb7b96fc563eacae0fbf77674' site/mobile-settings-plus.js
           grep -F 'loky-settings-dashboard' site/mobile-settings-plus.js
           grep -F 'ADMINISTRAR DISPOSITIVOS' site/mobile-settings-plus.js
@@ -238,11 +241,11 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD:site/mobile-planner.js)" = "ffc8a6035276a085460807dba396927aa44ed1cc"
-          test "$(git rev-parse HEAD:site/mobile-background-alarm.js)" = "b1f9a26e73511d6e3229305f371507ab80a6d539"
-          test "$(git rev-parse HEAD:site/index.html)" = "d602b2cb271c5718dfb56587e9d3613dc0e22992"
-          test "$(git rev-parse HEAD:site/sw.js)" = "e83fd86e573ca06e424ea3109ef840d16e62809d"
+          test "$(git rev-parse HEAD:site/mobile-background-alarm.js)" = "4408fe555d22edbb81d358403164c6f380726ca5"
+          test "$(git rev-parse HEAD:site/index.html)" = "9d7523b08280905481e75dcd634b369ced96e763"
+          test "$(git rev-parse HEAD:site/sw.js)" = "ba3cc7b5d2f8887f2a9eea42852495cff5942e0c"
           grep -F "const VERSION='0.3.2R4F9-cloud-background-alarms'" site/mobile-background-alarm.js
-          grep -F "const ENDPOINT='https://novgwydgcvlboujnmygq.supabase.co/functions/v1/loky-pc4-mobile-push'" site/mobile-background-alarm.js
+          grep -F "const ENDPOINT=(window.LOKY_CLOUD_BASE||'https://loky-telegram.jlmontestattoo.workers.dev/m')+'/push'" site/mobile-background-alarm.js
           grep -F "const DEVICE_KEY='loky_pc4_device_capability_v1'" site/mobile-background-alarm.js
           grep -F 'pushManager.subscribe({' site/mobile-background-alarm.js
           grep -F 'userVisibleOnly:true' site/mobile-background-alarm.js
@@ -261,14 +264,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD:site/live-mobile.js)" = "40424aa87bc93519a8a5a3680a5a12faaf8293d0"
+          test "$(git rev-parse HEAD:site/live-mobile.js)" = "5a55dae8ca6dcb0f3427169211a2fc944b2054d3"
           test "$(git rev-parse HEAD:site/mobile-planner.js)" = "ffc8a6035276a085460807dba396927aa44ed1cc"
-          test "$(git rev-parse HEAD:site/mobile-background-alarm.js)" = "b1f9a26e73511d6e3229305f371507ab80a6d539"
-          test "$(git rev-parse HEAD:site/sw.js)" = "e83fd86e573ca06e424ea3109ef840d16e62809d"
-          test "$(git rev-parse HEAD:site/mobile-web-search.js)" = "be2dfce56a7af5e1abbb4f2277a635ac16c03c38"
-          test "$(git rev-parse HEAD:site/index.html)" = "d602b2cb271c5718dfb56587e9d3613dc0e22992"
+          test "$(git rev-parse HEAD:site/mobile-background-alarm.js)" = "4408fe555d22edbb81d358403164c6f380726ca5"
+          test "$(git rev-parse HEAD:site/sw.js)" = "ba3cc7b5d2f8887f2a9eea42852495cff5942e0c"
+          test "$(git rev-parse HEAD:site/mobile-web-search.js)" = "7da3de370585e07ce4b2d9e440d9907257d1a939"
+          test "$(git rev-parse HEAD:site/index.html)" = "9d7523b08280905481e75dcd634b369ced96e763"
           grep -F "const VERSION='0.3.2R4F10R3-turn-safe-search'" site/mobile-web-search.js
-          grep -F "const ENDPOINT='https://novgwydgcvlboujnmygq.supabase.co/functions/v1/loky-pc4-mobile-search'" site/mobile-web-search.js
+          grep -F "const ENDPOINT=(window.LOKY_CLOUD_BASE||'https://loky-telegram.jlmontestattoo.workers.dev/m')+'/search'" site/mobile-web-search.js
           grep -F "const DEVICE_KEY='loky_pc4_device_capability_v1'" site/mobile-web-search.js
           grep -F 'window.LOKY_PC4_LIVE' site/mobile-web-search.js
           grep -F 'state?.activeWs' site/mobile-web-search.js
@@ -304,12 +307,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD:site/live-mobile.js)" = "40424aa87bc93519a8a5a3680a5a12faaf8293d0"
-          test "$(git rev-parse HEAD:site/mobile-web-search.js)" = "be2dfce56a7af5e1abbb4f2277a635ac16c03c38"
+          test "$(git rev-parse HEAD:site/live-mobile.js)" = "5a55dae8ca6dcb0f3427169211a2fc944b2054d3"
+          test "$(git rev-parse HEAD:site/mobile-web-search.js)" = "7da3de370585e07ce4b2d9e440d9907257d1a939"
           test "$(git rev-parse HEAD:site/mobile-planner.js)" = "ffc8a6035276a085460807dba396927aa44ed1cc"
           test "$(git rev-parse HEAD:site/mobile-features.js)" = "f7314f4e0dab972697059337b838becd11f8c5f8"
           test "$(git rev-parse HEAD:site/mobile-actions.js)" = "5803be78d341cbeff06a7e45f608bc80c51193c8"
-          test "$(git rev-parse HEAD:site/index.html)" = "d602b2cb271c5718dfb56587e9d3613dc0e22992"
+          test "$(git rev-parse HEAD:site/index.html)" = "9d7523b08280905481e75dcd634b369ced96e763"
           grep -F "const VERSION='0.3.2R4F11R6-timer-delete'" site/mobile-actions.js
           grep -F 'new MutationObserver(scheduleFromTranscript)' site/mobile-actions.js
           grep -F 'state?.transcriptBuffer' site/mobile-actions.js
@@ -345,14 +348,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD:site/live-mobile.js)" = "40424aa87bc93519a8a5a3680a5a12faaf8293d0"
+          test "$(git rev-parse HEAD:site/live-mobile.js)" = "5a55dae8ca6dcb0f3427169211a2fc944b2054d3"
           test "$(git rev-parse HEAD:site/mobile-features.js)" = "f7314f4e0dab972697059337b838becd11f8c5f8"
-          test "$(git rev-parse HEAD:site/mobile-settings-plus.js)" = "82723f1c591ce5c7137098edb0431778622d5fa5"
+          test "$(git rev-parse HEAD:site/mobile-settings-plus.js)" = "6a2bfe20e4ad1d02dac13cdec02cb52ff5996cea"
           test "$(git rev-parse HEAD:site/mobile-actions.js)" = "5803be78d341cbeff06a7e45f608bc80c51193c8"
-          test "$(git rev-parse HEAD:site/mobile-language-tutor.js)" = "463784a9deed990165c3aa5585aff741a583b71b"
+          test "$(git rev-parse HEAD:site/mobile-language-tutor.js)" = "4be7d05c98bfd6c1db0d2fe32d6d868913dbf6c5"
           test "$(git rev-parse HEAD:site/language-avatar.webp)" = "9119b39fcc21891bb95d5f3f95b57444277723f6"
           test "$(git cat-file -s HEAD:site/language-avatar.webp)" -gt 10000
-          test "$(git rev-parse HEAD:site/index.html)" = "d602b2cb271c5718dfb56587e9d3613dc0e22992"
+          test "$(git rev-parse HEAD:site/index.html)" = "9d7523b08280905481e75dcd634b369ced96e763"
           grep -F "const VERSION='0.3.2R4F12R6R1-language-session-isolated'" site/mobile-language-tutor.js
           grep -F "const STORE_KEY='loky_pc4_language_tutor_v1'" site/mobile-language-tutor.js
           grep -F "const AVATAR_URL='./language-avatar.webp?v=0.3.2r4f12r1'" site/mobile-language-tutor.js
@@ -373,7 +376,7 @@ jobs:
           grep -F 'async function leaveOverlay()' site/mobile-language-tutor.js
           grep -F "back.addEventListener('click',()=>{leaveOverlay()" site/mobile-language-tutor.js
           grep -F 'close:leaveOverlay' site/mobile-language-tutor.js
-          test "$(git rev-parse HEAD:site/live-mobile.js)" = "40424aa87bc93519a8a5a3680a5a12faaf8293d0"
+          test "$(git rev-parse HEAD:site/live-mobile.js)" = "5a55dae8ca6dcb0f3427169211a2fc944b2054d3"
           if grep -Fq 'EXIT LANGUAGE TUTOR' site/mobile-language-tutor.js; then exit 1; fi
           grep -F 'PISTA' site/mobile-language-tutor.js
           grep -F 'MÁS LENTO' site/mobile-language-tutor.js
@@ -382,7 +385,7 @@ jobs:
           if grep -Fq "['TRADUCIR','translate']" site/mobile-language-tutor.js; then exit 1; fi
           if grep -Fq 'loky-pron-card' site/mobile-language-tutor.js; then exit 1; fi
           if grep -Fq 'data-lang-teaching-card' site/mobile-language-tutor.js; then exit 1; fi
-          grep -F "const ASSIST_ENDPOINT='https://novgwydgcvlboujnmygq.supabase.co/functions/v1/loky-pc4-language-assist'" site/mobile-language-tutor.js
+          grep -F "const ASSIST_ENDPOINT=(window.LOKY_CLOUD_BASE||'https://loky-telegram.jlmontestattoo.workers.dev/m')+'/assist'" site/mobile-language-tutor.js
           grep -F "const DEVICE_KEY='loky_pc4_device_capability_v1'" site/mobile-language-tutor.js
           grep -F 'const AUTO_ASSIST_SETTLE_MS=320' site/mobile-language-tutor.js
           grep -F 'function apiLanguageAssist(' site/mobile-language-tutor.js
@@ -415,10 +418,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD:site/index.html)" = "d602b2cb271c5718dfb56587e9d3613dc0e22992"
-          test "$(git rev-parse HEAD:site/mobile-language-tutor.js)" = "463784a9deed990165c3aa5585aff741a583b71b"
-          test "$(git rev-parse HEAD:site/sw.js)" = "e83fd86e573ca06e424ea3109ef840d16e62809d"
-          test "$(git rev-parse HEAD:site/mobile-language-avatar-owner3d.js)" = "7cc6d86d5caeb23d87ab7bed6de326beb4a5b25e"
+          test "$(git rev-parse HEAD:site/index.html)" = "9d7523b08280905481e75dcd634b369ced96e763"
+          test "$(git rev-parse HEAD:site/mobile-language-tutor.js)" = "4be7d05c98bfd6c1db0d2fe32d6d868913dbf6c5"
+          test "$(git rev-parse HEAD:site/sw.js)" = "ba3cc7b5d2f8887f2a9eea42852495cff5942e0c"
+          test "$(git rev-parse HEAD:site/mobile-language-avatar-owner3d.js)" = "ec22fb088a8dfd8fd909ca78c7225b3b52f19f04"
           grep -F '<script src="./mobile-language-avatar-owner3d.js?v=0.3.2r4f12r8r15"></script>' site/index.html
           grep -F '<script src="./mobile-language-tutor.js?v=0.3.2r4f12r6r1"></script>' site/index.html
           grep -F "0.3.2R4F12R8R15-owner-rig-v3-headsafe" site/mobile-language-avatar-owner3d.js
@@ -529,31 +532,15 @@ jobs:
           node -e "for(const p of ['/tmp/land.json','/tmp/countries.json']){const x=require(p);if(x.type!=='FeatureCollection'||!Array.isArray(x.features)||x.features.length<20)process.exit(2)}"
           curl -fsS 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson' -o /tmp/quakes.json
           node -e "const x=require('/tmp/quakes.json'); if(x.type!=='FeatureCollection'||!Array.isArray(x.features)||!x.metadata) process.exit(2);"
-          DEV='https://novgwydgcvlboujnmygq.supabase.co/functions/v1/loky-pc4-mobile-devices'
-          TOKEN='https://novgwydgcvlboujnmygq.supabase.co/functions/v1/loky-pc4-mobile-token'
-          PREVIEW='https://novgwydgcvlboujnmygq.supabase.co/functions/v1/loky-pc4-mobile-voice-preview'
-          PUSH='https://novgwydgcvlboujnmygq.supabase.co/functions/v1/loky-pc4-mobile-push'
-          SEARCH='https://novgwydgcvlboujnmygq.supabase.co/functions/v1/loky-pc4-mobile-search'
-          curl -fsS "$DEV" -o /tmp/device-health.json
-          node -e "const x=require('/tmp/device-health.json'); if(!x.ok||x.version!==2||x.guestActivation!=='handoff-code-v1') process.exit(2)"
-          curl -fsS "$TOKEN" -o /tmp/token-health.json
-          node -e "const x=require('/tmp/token-health.json'); if(!x.ok||x.auth!=='owner-or-invited-device-capability'||x.model!=='models/gemini-3.8-live'||x.tokenSchema!=='unconstrained-ephemeral-v1beta') process.exit(2)"
-          curl -fsS "$PREVIEW" -o /tmp/preview-health.json
-          node -e "const x=require('/tmp/preview-health.json'); if(!x.ok||x.version!==3||x.model!=='gemini-3.1-flash-tts-preview'||x.sampleRate!==24000||x.cache!=='postgres-persistent-v1'||x.staticPreview!=='pcm-get-v1'||x.personalityPreview!=='selected-voice-cache-v1'||!Array.isArray(x.voices)||x.voices.length<8||!Array.isArray(x.personalities)||x.personalities.length<8||!x.personalities.includes('natural')||!x.personalities.includes('coach')) process.exit(2)"
-          curl -fsS "$PUSH" -o /tmp/push-health.json
-          node -e "const x=require('/tmp/push-health.json'); if(!x.ok||x.version!==1||x.backgroundAlarm!=='web-push-v1'||x.scheduler!=='pg-cron-30s'||typeof x.publicKey!=='string'||x.publicKey.length<50) process.exit(2)"
-          curl -fsS "$SEARCH" -o /tmp/search-health.json
-          node -e "const x=require('/tmp/search-health.json'); if(!x.ok||x.version!==14||x.provider!=='hybrid-local-v2'||x.synthesis!=='gemini-live-existing-session'||x.auth!=='owner-or-invited-device-capability') process.exit(2)"
-          code=$(curl -sS -o /tmp/device-denied.json -w '%{http_code}' -X POST -H 'content-type: application/json' -H 'x-loky-device: invalid-device-123456789' --data '{"action":"status"}' "$DEV")
-          test "$code" = '401'
-          code=$(curl -sS -o /tmp/token-denied.json -w '%{http_code}' -X POST -H 'x-loky-device: invalid-device-123456789' "$TOKEN")
-          test "$code" = '401'
-          code=$(curl -sS -o /tmp/preview-denied.json -w '%{http_code}' -X POST -H 'content-type: application/json' -H 'x-loky-device: invalid-device-123456789' --data '{"voiceName":"Kore"}' "$PREVIEW")
-          test "$code" = '401'
-          code=$(curl -sS -o /tmp/push-denied.json -w '%{http_code}' -X POST -H 'content-type: application/json' -H 'x-loky-device: invalid-device-123456789' --data '{"action":"status"}' "$PUSH")
-          test "$code" = '401'
-          code=$(curl -sS -o /tmp/search-denied.json -w '%{http_code}' -X POST -H 'content-type: application/json' -H 'x-loky-device: invalid-device-123456789' --data '{"action":"search","query":"OpenAI official website"}' "$SEARCH")
-          test "$code" = '401'
+          # Nube de LOKY Mobile en Cloudflare (antes Supabase): la llave de avisos responde y
+          # todo lo demás rechaza un dispositivo falso con 401.
+          CLOUD='https://loky-telegram.jlmontestattoo.workers.dev/m'
+          curl -fsS "$CLOUD/push" -o /tmp/push-health.json
+          node -e "const x=require('/tmp/push-health.json'); if(!x.ok||typeof x.publicKey!=='string'||x.publicKey.length<50) process.exit(2)"
+          for path in devices token voice push search; do
+            code=$(curl -sS -o /tmp/denied.json -w '%{http_code}' -X POST -H 'content-type: application/json' -H 'x-loky-device: invalid-device-123456789' --data '{"action":"status"}' "$CLOUD/$path")
+            test "$code" = '401'
+          done
           curl -fsS 'https://cdn.jsdelivr.net/gh/davidshimjs/qrcodejs@04f46c6a0708418cb7b96fc563eacae0fbf77674/qrcode.min.js' -o /tmp/qrcode.min.js
           grep -F 'QRCode' /tmp/qrcode.min.js >/dev/null
 

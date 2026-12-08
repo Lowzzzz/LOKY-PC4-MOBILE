@@ -7,7 +7,7 @@ const live=fs.readFileSync('site/live-mobile.js','utf8');
 const features=fs.readFileSync('site/mobile-features.js','utf8');
 
 assert(/const VERSION='0\.3\.2R4F7R(?:1-voice-preview-confirm|2-instant-voice-preview|3-personality-audio-preview)'/.test(plus));
-assert(plus.includes("const VOICE_PREVIEW_ENDPOINT='https://novgwydgcvlboujnmygq.supabase.co/functions/v1/loky-pc4-mobile-voice-preview'"));
+assert(plus.includes("const VOICE_PREVIEW_ENDPOINT=(window.LOKY_CLOUD_BASE||'https://loky-telegram.jlmontestattoo.workers.dev/m')+'/voice'"));
 assert(plus.includes('function stopVoicePreview()'));
 assert(plus.includes('async function primeVoicePreviewAudio()'));
 assert(plus.includes('function decodePcm16('));

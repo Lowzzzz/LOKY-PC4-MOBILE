@@ -374,7 +374,7 @@
 
   const VERSION='0.3.2R4F12R8R15-owner-rig-v3-headsafe';
   const DEVICE_KEY='loky_pc4_device_capability_v1';
-  const DEVICE_ENDPOINT='https://novgwydgcvlboujnmygq.supabase.co/functions/v1/loky-pc4-mobile-devices';
+  const DEVICE_ENDPOINT=(window.LOKY_CLOUD_BASE||'https://loky-telegram.jlmontestattoo.workers.dev/m')+'/devices';
   const MODEL_CHUNKS=Array.from({length:18},(_,i)=>`./assets/owner3d-rig-v3/chunk_${String(i).padStart(3,'0')}.txt?v=rigv3-98cb49d3`);
   const ROLE_TRUE_TTL_MS=5*60_000;
   const ROLE_FALSE_TTL_MS=4_000;
