@@ -419,9 +419,10 @@
   function outputNode(ctx){
     if(state.outGain&&state.outGain.context===ctx)return state.outGain;
     try{
-      const gain=ctx.createGain();gain.gain.value=/iPhone|iPad|iPod/i.test(navigator.userAgent)?1.8:1.2;
+      // Limitador solo para picos (-1 dB): antes comprimía desde -6 dB y eso hacía que la voz subiera y bajara sola.
+      const gain=ctx.createGain();gain.gain.value=/iPhone|iPad|iPod/i.test(navigator.userAgent)?1.5:1.1;
       const limiter=ctx.createDynamicsCompressor();
-      limiter.threshold.value=-6;limiter.knee.value=6;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.12;
+      limiter.threshold.value=-1;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=.002;limiter.release.value=.25;
       gain.connect(limiter);limiter.connect(ctx.destination);
       state.outGain=gain;
     }catch{state.outGain=null;return ctx.destination;}

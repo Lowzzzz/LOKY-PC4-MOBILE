@@ -1,7 +1,7 @@
 {
   "product": "LOKY PC4 MOBILE",
   "platform": "ios",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "channel": "ios-gemini-live-native-audio-stable",
   "minSupported": "0.1.0",
   "released": "2026-12-07"
