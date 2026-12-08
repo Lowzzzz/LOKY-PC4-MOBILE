@@ -1,7 +1,7 @@
-const VERSION='loky-pc4-mobile-ios-0.6.1-metal-sphere4-vuelta1';
+const VERSION='loky-pc4-mobile-ios-0.6.2-metal-sphere4-lug1';
 const CACHE=`${VERSION}-shell`;
 const SHELL=[
-  './','./index.html','./mobile.css','./pet-mobile.css','./sphere-shell.css?v=metal3','./sphere-shell.js?v=acc1',
+  './','./index.html','./mobile.css','./pet-mobile.css','./sphere-shell.css?v=metal3','./sphere-shell.js?v=lug1',
   './pet-navigation.css?v=light1','./pet-navigation.js?v=light1','./app.js','./live-mobile.js',
   './ios-audio-stability.js','./mobile-features.js','./mobile-settings-plus.js','./mobile-background-alarm.js',
   './mobile-noise-guard.js','./mobile-seismic.js','./mobile-earth-reference.js',
@@ -39,7 +39,7 @@ self.addEventListener('fetch',event=>{
 
   const runtimeAsset=
     event.request.mode==='navigate'||
-    /\/(index\.html|pet-mobile\.css|sphere-shell\.css|sphere-shell\.js|app\.js|live-mobile\.js|ios-audio-stability\.js|sphere-mobile\.js|mobile-features\.js|mobile-settings-plus\.js|mobile-background-alarm\.js|mobile-noise-guard\.js|mobile-seismic\.js|mobile-earth-reference\.js|loky-cloud\.js|mobile-actions\.js|mobile-planner\.js|mobile-web-search\.js|mobile-language-tutor\.js|mobile-language-avatar-owner3d\.js|earth-geometry-r4f6\.json|mobile\.css|version\.json|manifest\.webmanifest)$/.test(url.pathname);
+    /\/(index\.html|pet-mobile\.css|sphere-shell\.css|sphere-shell\.js|app\.js|live-mobile\.js|ios-audio-stability\.js|mobile-features\.js|mobile-settings-plus\.js|mobile-background-alarm\.js|mobile-noise-guard\.js|mobile-seismic\.js|mobile-earth-reference\.js|loky-cloud\.js|mobile-actions\.js|mobile-planner\.js|mobile-web-search\.js|mobile-language-tutor\.js|mobile-language-avatar-owner3d\.js|earth-geometry-r4f6\.json|mobile\.css|version\.json|manifest\.webmanifest)$/.test(url.pathname);
 
   if(runtimeAsset||/\/pet-navigation\.(css|js)$/.test(url.pathname)){
     event.respondWith(networkFirst(event.request));

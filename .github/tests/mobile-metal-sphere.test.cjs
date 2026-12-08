@@ -8,7 +8,7 @@ const index=read('index.html'),shell=read('sphere-shell.js'),sw=read('sw.js'),na
 
 // La página carga la esfera y ya no carga la mascota ni la tienda.
 assert(index.includes('<canvas id="lokyMetal"'));
-assert(index.includes('<script src="./sphere-shell.js?v=acc1"></script>'));
+assert(index.includes('<script src="./sphere-shell.js?v=lug1"></script>'));
 assert(index.includes('<link rel="stylesheet" href="./sphere-shell.css?v=metal3">'));
 for(const gone of ['pet-renderer.js','pet-commands.js','pet-mobile.js','pet-store.js','pet-store-model.js','pet-store.css','id="mobilePet"','Mascota','Tienda'])
   assert(!index.includes(gone),'index.html todavía menciona '+gone);
@@ -41,8 +41,8 @@ assert(nav.includes("[['Esfera','actions'],['Funciones','tools'],['Ajustes','set
 assert(!nav.includes('window.LokyStore.open'));
 
 // Service Worker: guarda la esfera y no la mascota.
-assert(sw.includes("const VERSION='loky-pc4-mobile-ios-0.6.1-metal-sphere4-vuelta1'"));
-assert(sw.includes("'./sphere-shell.js?v=acc1'"));
+assert(sw.includes("const VERSION='loky-pc4-mobile-ios-0.6.2-metal-sphere4-lug1'"));
+assert(sw.includes("'./sphere-shell.js?v=lug1'"));
 for(const gone of ['pet-renderer','pet-commands','pet-store','pet-assets','store-assets','pet-mobile.js'])assert(!sw.includes(gone),'sw.js todavía guarda '+gone);
 console.log('mobile-metal-sphere: ok');
 // 0.5.0 · Controlar la PC desde el iPhone: herramienta loky_pc en Gemini y cuadro en Funciones.
@@ -73,3 +73,13 @@ console.log('mobile-loky-pc: ok');
   assert(shell.includes("name:'accion_iphone'"));
   console.log('mobile-iphone-actions: ok');
 }
+// 0.6.2 · Lugares: guardar dónde estacioné, ruta de vuelta y compartir ubicación.
+for(const t of ["'guardar_lugar'","'ir_lugar_guardado'","'compartir_ubicacion'","navigator.geolocation.getCurrentPosition","travelmode=${mode}","https://maps.google.com/?q=${pos.lat},${pos.lng}","response=await iphoneAction(call.args)"])assert(shell.includes(t),'falta '+t);
+{
+  const a=shell.indexOf("  const placeKey="),b=shell.indexOf("\n",a);
+  const placeKey=eval('('+shell.slice(a,b).replace(/^\s*const placeKey=/,'').replace(/;$/,'')+')');
+  for(const t of ['donde estacioné el carro','estacionamiento','mi carro','dónde parqueé',undefined,''])assert.strictEqual(placeKey(t),'estacionamiento',String(t));
+  assert.strictEqual(placeKey('Restaurante El Bohío'),placeKey('el restaurante el bohio'));
+}
+assert(!fs.existsSync(path.join(site,'sphere-mobile.js')));
+console.log('mobile-places: ok');

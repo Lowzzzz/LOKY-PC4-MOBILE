@@ -3,7 +3,7 @@
    para que Funciones, Ajustes, la activación y la conversación sigan igual. */
 (() => {
   'use strict';
-  const VERSION='0.6.0-metal-sphere4-acciones1';
+  const VERSION='0.6.2-metal-sphere4-lugares1';
   const $=id=>document.getElementById(id);
   const features=window.LOKY_PC4_FEATURES,live=window.LOKY_PC4_LIVE;
   const stage=document.querySelector('.pet-stage'),canvas=$('lokyMetal'),status=$('petStatus');
@@ -421,7 +421,50 @@ void main(){
     .loky-iphone-action span{font-size:14px;line-height:1.35;word-break:break-word}
     .loky-iphone-action-go{display:block;margin-top:6px;padding:14px;border-radius:14px;background:linear-gradient(120deg,#1e9be0,#1269a6);color:#fff;font-weight:700;font-size:15px;text-decoration:none;letter-spacing:.04em}
     .loky-iphone-action-x{position:absolute;right:8px;top:6px;width:34px;height:34px;border:0;border-radius:50%;background:#ffffff14;color:#cfe6f7;font-size:20px}`;document.head.appendChild(st);}
-  function iphoneAction(args){
+  // ── Lugares: «guarda dónde estacioné», «llévame a donde estacioné», «comparte mi ubicación» ──
+  const PLACES='loky.mobile.places.v1';
+  const readPlaces=()=>{try{return JSON.parse(localStorage.getItem(PLACES)||'{}')||{};}catch{return {};}};
+  const placeKey=t=>String(t||'estacionamiento').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9ñ ]/g,' ').replace(/\b(el|la|mi|donde|lugar|carro|auto|coche)\b/g,' ').replace(/\s+/g,' ').trim().replace(/^(?:estacion\w*|parque\w*|aparque\w*|deje\w*)$/,'estacionamiento')||'estacionamiento';
+  function here(){
+    return new Promise((resolve,reject)=>{
+      if(!navigator.geolocation)return reject(new Error('Este iPhone no permite ubicación en la app.'));
+      navigator.geolocation.getCurrentPosition(p=>resolve({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy||0)}),
+        e=>reject(new Error(e.code===1?'Necesito permiso de ubicación: en el iPhone ve a Ajustes › Privacidad y seguridad › Localización y permite la ubicación para Safari (o para LOKY).':'No pude saber dónde estás ahora (sin señal de ubicación). Inténtalo otra vez.')),
+        {enableHighAccuracy:true,timeout:12000,maximumAge:20000});
+    });
+  }
+  const ago=ms=>{const m=Math.round(ms/60000);return m<1?'hace un momento':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:`hace ${Math.round(m/1440)} días`;};
+  async function placeAction(a){
+    const tipo=a.tipo;
+    if(tipo==='guardar_lugar'){
+      const pos=await here(),name=String(a.nombre||'estacionamiento').trim(),places=readPlaces();
+      places[placeKey(name)]={name,...pos,at:Date.now()};try{localStorage.setItem(PLACES,JSON.stringify(places));}catch{}
+      showActionCard({label:'LUGAR GUARDADO',detail:`${name} · precisión ~${pos.acc} m`,url:`https://www.google.com/maps/search/?api=1&query=${pos.lat},${pos.lng}`});
+      return {resultado:`Guardé «${name}» aquí (precisión de unos ${pos.acc} metros). Cuando quieras volver, pídeme la ruta.`};
+    }
+    if(tipo==='ir_lugar_guardado'){
+      const places=readPlaces(),list=Object.values(places).sort((x,y)=>y.at-x.at);
+      const p=places[placeKey(a.nombre)]||(!a.nombre||placeKey(a.nombre)==='estacionamiento'?list[0]:null);
+      if(!p)return {error:list.length?`No tengo guardado «${a.nombre}». Tengo: ${list.map(x=>x.name).join(', ')}.`:'Todavía no tengo ningún lugar guardado. Dime «guarda dónde estacioné» cuando estés ahí.'};
+      const mode=a.modo==='carro'?'driving':'walking';
+      showActionCard({label:mode==='walking'?'RUTA A PIE':'RUTA EN CARRO',detail:`${p.name} · guardado ${ago(Date.now()-p.at)}`,url:`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=${mode}`});
+      return {resultado:`Listo: aparece el botón con la ruta a «${p.name}», que guardaste ${ago(Date.now()-p.at)}. Que lo toque para abrir el mapa.`};
+    }
+    if(tipo==='compartir_ubicacion'){
+      const pos=await here(),link=`https://maps.google.com/?q=${pos.lat},${pos.lng}`,txt=(String(a.texto||'').trim()||'Estoy aquí:')+' '+link,tel=phoneFor(a.numero);
+      const sms=a.via==='mensaje';
+      const url=sms?(tel?`sms:${tel}&body=${enc(txt)}`:`sms:&body=${enc(txt)}`):(tel?`https://wa.me/${tel.replace('+','')}?text=${enc(txt)}`:`https://wa.me/?text=${enc(txt)}`);
+      showActionCard({label:sms?'COMPARTIR POR MENSAJE':'COMPARTIR POR WHATSAPP',detail:`${a.nombre||tel||'Elige a quién'} · tu ubicación (~${pos.acc} m)`,url});
+      return {resultado:'Listo: aparece el botón para compartir tu ubicación. Que lo toque y elija a quién enviarla.'};
+    }
+    return null;
+  }
+  window.LokyMobilePlaces={list:()=>Object.values(readPlaces()),forget:n=>{const p=readPlaces();delete p[placeKey(n)];try{localStorage.setItem(PLACES,JSON.stringify(p));}catch{}}};
+
+  async function iphoneAction(args){
+    if(['guardar_lugar','ir_lugar_guardado','compartir_ubicacion'].includes(args?.tipo)){
+      try{return await placeAction(args);}catch(err){return {error:err.message};}
+    }
     const act=buildAction(args||{});
     if(act.error)return {error:act.error};
     showActionCard(act);
@@ -441,7 +484,7 @@ void main(){
       let packet;try{let d=ev.data;if(d instanceof Blob)d=await d.text();else if(d instanceof ArrayBuffer)d=new TextDecoder().decode(d);if(typeof d!=='string'||!(d.includes('loky_pc')||d.includes('accion_iphone')))return;packet=JSON.parse(d);}catch{return;}
       for(const call of packet.toolCall?.functionCalls||[]){
         if(call.name==='accion_iphone'){
-          let response;try{response=iphoneAction(call.args);}catch(err){response={error:err.message};}
+          let response;try{response=await iphoneAction(call.args);}catch(err){response={error:err.message};}
           diag('iphone-action',String(call.args?.tipo||'')+' '+JSON.stringify(response).slice(0,80));
           if(ws.readyState===WebSocket.OPEN)previousSend.call(ws,JSON.stringify({toolResponse:{functionResponses:[{id:call.id,name:call.name,response}]}}));
           continue;
@@ -471,9 +514,10 @@ void main(){
         p.setup.systemInstruction=p.setup.systemInstruction||{parts:[]};p.setup.systemInstruction.parts=p.setup.systemInstruction.parts||[];
         p.setup.tools=Array.isArray(p.setup.tools)?p.setup.tools:[];
         p.setup.tools.push({functionDeclarations:[{name:'loky_pc',description:'Pide algo a LOKY en la computadora (PC) del usuario y devuelve lo que LOKY hizo. Úsalo para todo lo que se hace en la PC o con los aparatos de la casa conectados a ella: encender/apagar o controlar la TV, poner o pausar música, subir o bajar el volumen de la PC, mandar un archivo de la PC por Telegram, tomar una captura de pantalla, abrir programas, ver el estado de la PC, recordatorios o alarmas de la PC, clima o noticias que LOKY PC maneja. Pasa la petición completa en español, con los detalles que dijo el usuario. Si la PC está apagada lo indicará.',parameters:{type:'OBJECT',properties:{peticion:{type:'STRING',description:'Lo que el usuario quiere que LOKY haga en la PC, en sus propias palabras.'}},required:['peticion']}}]});
-        p.setup.tools.push({functionDeclarations:[{name:'accion_iphone',description:'Prepara una acción en el iPhone del usuario y muestra un botón grande para que él lo toque: llamar, mensaje de texto, WhatsApp, correo, ruta en Google Maps o Waze, buscar en Spotify/YouTube/Google, o agregar un evento al calendario. No tienes acceso a sus contactos: para llamar o escribir hace falta el número. Para cosas de la PC o la TV usa loky_pc, no esta.',parameters:{type:'OBJECT',properties:{
-          tipo:{type:'STRING',enum:['llamar','mensaje','whatsapp','correo','mapa','waze','spotify','youtube','google','calendario']},
-          numero:{type:'STRING',description:'Número de teléfono (llamar, mensaje, whatsapp).'},nombre:{type:'STRING',description:'Nombre de la persona, si lo dijo.'},
+        p.setup.tools.push({functionDeclarations:[{name:'accion_iphone',description:'Prepara una acción en el iPhone del usuario y muestra un botón grande para que él lo toque: llamar, mensaje de texto, WhatsApp, correo, ruta en Google Maps o Waze, buscar en Spotify/YouTube/Google, o agregar un evento al calendario. También guarda lugares con la ubicación del iPhone («guarda dónde estacioné», «guarda este restaurante»), da la ruta de vuelta a un lugar guardado, y comparte la ubicación actual por WhatsApp o mensaje. No tienes acceso a sus contactos: para llamar o escribir hace falta el número. Para cosas de la PC o la TV usa loky_pc, no esta.',parameters:{type:'OBJECT',properties:{
+          tipo:{type:'STRING',enum:['llamar','mensaje','whatsapp','correo','mapa','waze','spotify','youtube','google','calendario','guardar_lugar','ir_lugar_guardado','compartir_ubicacion']},
+          via:{type:'STRING',enum:['whatsapp','mensaje'],description:'compartir_ubicacion: por dónde enviarla (por defecto WhatsApp).'},modo:{type:'STRING',enum:['pie','carro'],description:'ir_lugar_guardado: a pie (por defecto) o en carro.'},
+          numero:{type:'STRING',description:'Número de teléfono (llamar, mensaje, whatsapp).'},nombre:{type:'STRING',description:'Nombre de la persona, o nombre del lugar a guardar o buscar (guardar_lugar, ir_lugar_guardado; por defecto «estacionamiento»).'},
           texto:{type:'STRING',description:'Texto del mensaje o del correo, o lo que se busca.'},destino:{type:'STRING',description:'Lugar o dirección (mapa, waze).'},busqueda:{type:'STRING',description:'Qué buscar (spotify, youtube, google).'},
           correo:{type:'STRING'},asunto:{type:'STRING'},
           titulo:{type:'STRING',description:'Título del evento (calendario).'},inicio:{type:'STRING',description:'Fecha y hora de inicio del evento en ISO 8601 con zona de Puerto Rico (-04:00), p. ej. 2026-12-10T15:00:00-04:00.'},duracion_min:{type:'NUMBER'},lugar:{type:'STRING'}},required:['tipo']}}]});
