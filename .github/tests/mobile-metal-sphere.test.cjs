@@ -41,7 +41,7 @@ assert(nav.includes("[['Esfera','actions'],['Funciones','tools'],['Ajustes','set
 assert(!nav.includes('window.LokyStore.open'));
 
 // Service Worker: guarda la esfera y no la mascota.
-assert(sw.includes("const VERSION='loky-pc4-mobile-ios-0.6.0-metal-sphere4-acc1'"));
+assert(sw.includes("const VERSION='loky-pc4-mobile-ios-0.6.1-metal-sphere4-vuelta1'"));
 assert(sw.includes("'./sphere-shell.js?v=acc1'"));
 for(const gone of ['pet-renderer','pet-commands','pet-store','pet-assets','store-assets','pet-mobile.js'])assert(!sw.includes(gone),'sw.js todavía guarda '+gone);
 console.log('mobile-metal-sphere: ok');

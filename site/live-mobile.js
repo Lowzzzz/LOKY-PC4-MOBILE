@@ -287,12 +287,29 @@
   }
 
   async function recoverSilentMic(){
+    state.micRecoveries=(state.micRecoveries||0)+1;
+    return rebuildAudio('mic silencio',state.micRecoveries);
+  }
+
+  // Al volver a la app (después de abrir Waze, WhatsApp, etc.) el iPhone ya le quitó a LOKY el
+  // micrófono y el audio: se reconstruyen solos, sin reiniciar la conversación.
+  let hiddenAt=0;
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){hiddenAt=Date.now();return;}
+    const away=hiddenAt?Date.now()-hiddenAt:0;hiddenAt=0;
+    if(state.desired&&away>800&&!state.micRecovering)setTimeout(()=>{if(state.desired&&!document.hidden)rebuildAudio('volver a la app',1);},250);
+  });
+
+  async function rebuildAudio(reason,attempt=1){
+    if(state.micRecovering)return;
     const lifecycle=state.lifecycle;
-    state.micRecovering=true;state.micRecoveries=(state.micRecoveries||0)+1;state.zeroMs=0;
-    const attempt=state.micRecoveries;
-    console.warn('LOKY mic silencio: reconstruyendo audio, intento '+attempt);
+    state.micRecovering=true;state.zeroMs=0;
+    console.warn('LOKY '+reason+': reconstruyendo audio, intento '+attempt);
     try{
       stopCapture();
+      // Lo que sonaba o el turno a medias quedan atados al audio viejo: se cierran para que LOKY no quede trabado.
+      try{if(state.userSpeaking)endUserActivity(state.activeWs);}catch{}
+      try{clearPlayback();}catch{}
       const old=state.audioContext;state.audioContext=null;
       try{await old?.close?.()}catch{}
       // Intento 1: mismas opciones; intento 2: micrófono simple (sin cancelación de eco del sistema).
@@ -309,9 +326,9 @@
       state.outGain=null;
       state.playCursor=0;
       startCapture();
-      console.warn('LOKY mic silencio: audio reconstruido, intento '+attempt+', '+state.audioContext.sampleRate+' Hz');
+      console.warn('LOKY '+reason+': audio reconstruido, intento '+attempt+', '+state.audioContext.sampleRate+' Hz');
     }catch(error){
-      console.warn('LOKY mic silencio: no se pudo reconstruir',error);
+      console.warn('LOKY '+reason+': no se pudo reconstruir',error);
     }finally{
       state.micRecovering=false;
     }
