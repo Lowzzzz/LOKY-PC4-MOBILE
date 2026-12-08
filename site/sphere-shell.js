@@ -3,7 +3,7 @@
    para que Funciones, Ajustes, la activación y la conversación sigan igual. */
 (() => {
   'use strict';
-  const VERSION='0.4.0-metal-sphere4';
+  const VERSION='0.5.0-metal-sphere4-pc1';
   const $=id=>document.getElementById(id);
   const features=window.LOKY_PC4_FEATURES,live=window.LOKY_PC4_LIVE;
   const stage=document.querySelector('.pet-stage'),canvas=$('lokyMetal'),status=$('petStatus');
@@ -277,6 +277,14 @@ void main(){
     }else{
       const g=grid();const open=fn=>()=>{closeMenu();fn?.();};
       g.append(button('Configuración',open(()=>document.querySelector('.feature-settings')?.click())),button('Memorias y agenda',open(()=>document.querySelector('.feature-memory')?.click())),button('Aprender idiomas',open(()=>window.LOKY_PC4_LANGUAGE_TUTOR?.open())),button('Sismos / volver',open(()=>window.LOKY_PC4_SEISMIC?.toggle())),button('Alarmas',open(()=>window.LOKY_PC4_PLANNER?.open('alarm'))),button('Transcripción',()=>showTranscript()));
+      paragraph('Pedirle algo a la PC','eyebrow');
+      const form=document.createElement('form');form.className='pet-command';
+      const input=document.createElement('input');input.placeholder='Ej.: apaga la TV, pon música, mándame la factura';input.maxLength=300;input.setAttribute('aria-label','Pedido para LOKY en la PC');
+      const send=button('Enviar',null);send.type='submit';form.append(input,send);content.append(form);
+      const out=paragraph('LOKY en la PC lo hace con sus herramientas y te contesta aquí. También puedes pedírselo hablando.','pet-section-status');
+      form.onsubmit=async e=>{e.preventDefault();const text=input.value.trim();if(!text)return;send.disabled=true;out.textContent='Enviando a la PC…';
+        try{const r=await askPc(text,ms=>{out.textContent='LOKY en la PC está trabajando… '+Math.round(ms/1000)+' s';});out.textContent=r.reply;if(r.ok)input.value='';}
+        catch(err){out.textContent=err.message;}finally{send.disabled=false;}};
       paragraph('Conectar conversación');content.append(activation);if(activation.classList.contains('hidden'))paragraph('Dispositivo activado en este navegador. Inicia o termina la sesión desde Hablar con LOKY.');
       paragraph('Tu acceso y tus funciones de LOKY permanecen en esta app.','pet-notice');
     }
@@ -297,6 +305,28 @@ void main(){
   setInterval(sync,250);
   document.addEventListener('visibilitychange',()=>{if(document.hidden){drag=null;finger.on=false;}else schedule();});
   new ResizeObserver(()=>schedule()).observe(stage);
+
+  // ── Controlar la PC desde el iPhone: el pedido va a la nube, LOKY en la PC lo hace y devuelve la respuesta ──
+  const cap=()=>{try{return localStorage.getItem('loky_pc4_device_capability_v1')||'';}catch{return '';}};
+  async function pcApi(body){
+    const r=await fetch((window.LOKY_CLOUD_BASE||'')+'/pc',{method:'POST',headers:{'content-type':'application/json','x-loky-device':cap()},body:JSON.stringify(body),cache:'no-store'});
+    const j=await r.json().catch(()=>({}));
+    if(r.status===403)throw new Error('Solo el iPhone Owner puede pedirle cosas a la PC.');
+    if(!r.ok||!j.ok)throw new Error(j.error||('HTTP_'+r.status));
+    return j;
+  }
+  async function askPc(text,onWait){
+    const sent=await pcApi({action:'ask',text});
+    if(sent.offline)return {ok:false,reply:'La PC está apagada o LOKY está cerrado en la PC, así que no puedo hacerlo ahora.'};
+    const t0=Date.now();
+    while(Date.now()-t0<75000){
+      await new Promise(r=>setTimeout(r,1500));onWait?.(Date.now()-t0);
+      const j=await pcApi({action:'result',id:sent.id});
+      if(j.done)return {ok:true,reply:j.reply||'Listo, ya lo hice en la PC.'};
+    }
+    return {ok:false,reply:'La PC no contestó a tiempo. Puede que LOKY en la PC esté ocupado; inténtalo otra vez.'};
+  }
+  window.LokyMobilePc={ask:askPc,status:()=>pcApi({action:'status'})};
 
   // ── Diagnóstico de la conversación: envía a la nube de LOKY (Cloudflare) qué pasa con la conexión a
   // Gemini en este celular (abre, configura, cierra, errores). Sin audio, sin texto de la conversación ni claves.
@@ -342,6 +372,25 @@ void main(){
   const tokenFetch=window.fetch.bind(window);
   window.fetch=(input,init)=>{const url=String(input?.url||input);const p=tokenFetch(input,init);if(/\/m\/token$/.test(url))p.then(r=>diag('token',r.status)).catch(e=>diag('token-fail',e.message));return p;};
 
+  // Atiende las llamadas de Gemini a loky_pc en la misma conversación (sin otro micrófono ni otra conexión).
+  const pcBridges=new WeakSet();
+  function installPcBridge(ws){
+    if(pcBridges.has(ws))return;pcBridges.add(ws);
+    ws.addEventListener('message',async ev=>{
+      let packet;try{let d=ev.data;if(d instanceof Blob)d=await d.text();else if(d instanceof ArrayBuffer)d=new TextDecoder().decode(d);if(typeof d!=='string'||!d.includes('loky_pc'))return;packet=JSON.parse(d);}catch{return;}
+      for(const call of packet.toolCall?.functionCalls||[]){
+        if(call.name!=='loky_pc')continue;
+        const text=String(call.args?.peticion||'').trim();
+        announce('Pidiéndoselo a LOKY en la PC…');pulse=.8;schedule();diag('pc-ask',text.slice(0,80));
+        let response;
+        try{const r=await askPc(text);response=r.ok?{resultado:r.reply}:{error:r.reply};}
+        catch(err){response={error:err.message};}
+        diag('pc-result',JSON.stringify(response).slice(0,120));
+        if(ws.readyState===WebSocket.OPEN)previousSend.call(ws,JSON.stringify({toolResponse:{functionResponses:[{id:call.id,name:call.name,response}]}}));
+      }
+    });
+  }
+
   // La identidad visual que Gemini conoce: ya no es un perro, es la esfera.
   const previousSend=WebSocket.prototype.send;
   WebSocket.prototype.send=function(data){
@@ -349,6 +398,10 @@ void main(){
       watchSocket(this);
       try{const p=JSON.parse(data);if(p.setup&&!p.setup.sessionResumption?.handle){
         p.setup.systemInstruction=p.setup.systemInstruction||{parts:[]};p.setup.systemInstruction.parts=p.setup.systemInstruction.parts||[];
+        p.setup.tools=Array.isArray(p.setup.tools)?p.setup.tools:[];
+        p.setup.tools.push({functionDeclarations:[{name:'loky_pc',description:'Pide algo a LOKY en la computadora (PC) del usuario y devuelve lo que LOKY hizo. Úsalo para todo lo que se hace en la PC o con los aparatos de la casa conectados a ella: encender/apagar o controlar la TV, poner o pausar música, subir o bajar el volumen de la PC, mandar un archivo de la PC por Telegram, tomar una captura de pantalla, abrir programas, ver el estado de la PC, recordatorios o alarmas de la PC, clima o noticias que LOKY PC maneja. Pasa la petición completa en español, con los detalles que dijo el usuario. Si la PC está apagada lo indicará.',parameters:{type:'OBJECT',properties:{peticion:{type:'STRING',description:'Lo que el usuario quiere que LOKY haga en la PC, en sus propias palabras.'}},required:['peticion']}}]});
+        p.setup.systemInstruction.parts.push({text:'Puedes controlar la PC del usuario con la herramienta loky_pc: cuando pida algo de su computadora, su TV, su música o sus archivos, llama a loky_pc y espera su resultado. Mientras esperas no inventes el resultado; luego di brevemente lo que LOKY en la PC respondió.'});
+        installPcBridge(this);
         p.setup.systemInstruction.parts.push({text:'Tu presencia visual en LOKY Mobile es una esfera de metal líquido, la misma de LOKY PC: cambia de color y se agita cuando escuchas, piensas y hablas. No eres una mascota ni un perro. El usuario puede tocarla o arrastrarla con el dedo.'});
         data=JSON.stringify(p);
       }}catch(error){console.warn('Esfera setup',error.message);}
