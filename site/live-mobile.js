@@ -286,6 +286,35 @@
     state.mediaStream=stream;
   }
 
+  async function recoverSilentMic(){
+    const lifecycle=state.lifecycle;
+    state.micRecovering=true;state.micRecoveries=(state.micRecoveries||0)+1;state.zeroMs=0;
+    const attempt=state.micRecoveries;
+    console.warn('LOKY mic silencio: reconstruyendo audio, intento '+attempt);
+    try{
+      stopCapture();
+      const old=state.audioContext;state.audioContext=null;
+      try{await old?.close?.()}catch{}
+      // Intento 1: mismas opciones; intento 2: micrófono simple (sin cancelación de eco del sistema).
+      const constraints=attempt===1
+        ?{audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:false}
+        :{audio:true,video:false};
+      const stream=await navigator.mediaDevices.getUserMedia(constraints);
+      if(!state.desired||state.lifecycle!==lifecycle){for(const t of stream.getTracks()){try{t.stop()}catch{}}return;}
+      state.mediaStream=stream;
+      const AudioContextCtor=window.AudioContext||window.webkitAudioContext;
+      state.audioContext=new AudioContextCtor({latencyHint:'interactive'});
+      if(state.audioContext.state!=='running')await state.audioContext.resume();
+      state.playCursor=0;
+      startCapture();
+      console.warn('LOKY mic silencio: audio reconstruido, intento '+attempt+', '+state.audioContext.sampleRate+' Hz');
+    }catch(error){
+      console.warn('LOKY mic silencio: no se pudo reconstruir',error);
+    }finally{
+      state.micRecovering=false;
+    }
+  }
+
   function startCapture(){
     if(!state.audioContext||!state.mediaStream||state.micProcessor)return;
     const ctx=state.audioContext;
@@ -300,6 +329,10 @@
 
       const input=event.inputBuffer.getChannelData(0);
       const level=rmsLevel(input);
+      // iPhone: a veces el micrófono queda encendido pero entrega silencio absoluto (ceros exactos).
+      // Si pasa más de ~1 s así, se reconstruye el audio en el orden correcto (micrófono primero).
+      if(level===0){state.zeroMs=(state.zeroMs||0)+(input.length/ctx.sampleRate)*1000;if(state.zeroMs>1000&&!state.micRecovering&&(state.micRecoveries||0)<2){recoverSilentMic();return;}}
+      else state.zeroMs=0;
       const chunkMs=(input.length/ctx.sampleRate)*1000;
       const pcm=floatToPcm16Bytes(downsampleTo16k(input,ctx.sampleRate));
       const base64=bytesToBase64(pcm);
@@ -739,6 +772,7 @@
     if(!paired())return refreshActivation();
     const lifecycle=++state.lifecycle;
     state.desired=true;
+    state.micRecoveries=0;state.zeroMs=0;
     state.resumeHandle='';
     state.retryAttempt=0;
     state.setupReady=false;
