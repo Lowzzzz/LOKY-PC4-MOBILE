@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const BUILD='0.3.2';
+  const BUILD='0.3.3';
   const status=document.getElementById('status');
   const fallback=document.getElementById('fallback');
   const updateButton=document.getElementById('updateButton');
@@ -35,6 +35,11 @@
     if(!('serviceWorker' in navigator))return;
     try{
       const reg=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
+      // Cuando el Service Worker nuevo toma control, recarga una sola vez para usar la versión nueva.
+      let reloaded=false;
+      navigator.serviceWorker.addEventListener('controllerchange',()=>{
+        if(reloaded)return;reloaded=true;location.reload();
+      });
       reg.update().catch(()=>{});
       document.addEventListener('visibilitychange',()=>{
         if(!document.hidden)reg.update().catch(()=>{});
