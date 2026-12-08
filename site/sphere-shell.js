@@ -3,7 +3,7 @@
    para que Funciones, Ajustes, la activación y la conversación sigan igual. */
 (() => {
   'use strict';
-  const VERSION='0.3.3-metal-sphere1';
+  const VERSION='0.3.5-metal-sphere2';
   const $=id=>document.getElementById(id);
   const features=window.LOKY_PC4_FEATURES,live=window.LOKY_PC4_LIVE;
   const stage=document.querySelector('.pet-stage'),canvas=$('lokyMetal'),status=$('petStatus');
@@ -44,7 +44,7 @@
 in vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
   const FS=`#version 300 es
 precision highp float;
-uniform vec2 CEN;uniform float T,E,SPK,GLW,DROPS,FIN,SC;uniform vec3 C,SQ;uniform vec3 D[42];uniform vec4 CUR;out vec4 O;
+uniform vec2 CEN;uniform float T,E,SPK,GLW,DROPS,FIN,SC,STEP;uniform vec3 C,SQ;uniform vec3 D[42];uniform vec4 CUR;out vec4 O;
 float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
  return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
@@ -77,6 +77,8 @@ float map(vec3 p){
  if(CUR.w>0.)d=smin(d,bead(p),max(1e-3,.34*clamp(CUR.w*14.,0.,1.)));
  return d;}
 bool near(vec3 ro,vec3 rd,vec3 c,float r){vec3 o=ro-c;float b=dot(o,rd);return b*b-(dot(o,o)-r*r)>0.;}
+// Distancia a la que el rayo entra a una esfera (para no gastar pasos en el espacio vacío).
+float enter(vec3 ro,vec3 rd,vec3 c,float r){vec3 o=ro-c;float b=dot(o,rd),h=b*b-(dot(o,o)-r*r);return h>0.?-b-sqrt(h):1e5;}
 vec3 env(vec3 d){
  vec3 c=mix(vec3(.01,.014,.03),vec3(.07,.09,.14),smoothstep(-.6,.7,d.y));
  c+=vec3(1.)*smoothstep(.78,.96,dot(d,normalize(vec3(.15,1.,.25))))*2.6;
@@ -89,11 +91,12 @@ void main(){
  vec2 uv=(gl_FragCoord.xy-CEN)/SC;vec3 ro=vec3(0,.05,4.2),rd=normalize(vec3(uv,-.95));
  bool any=near(ro,rd,vec3(0),2.35)||(CUR.w>0.&&near(ro,rd,CUR.xyz,CUR.w*1.8+.36));
  if(!any){O=vec4(0.);return;}
- float t=1.5;bool hit=false;
- for(int i=0;i<90;i++){float h=map(ro+rd*t);if(h<.0012*t){hit=true;break;}t+=h*.45;if(t>7.)break;}
+ float t=max(1.5,min(enter(ro,rd,vec3(0),2.35),CUR.w>0.?enter(ro,rd,CUR.xyz,CUR.w*1.8+.36):1e5)-.02);bool hit=false;
+ for(int i=0;i<64;i++){float h=map(ro+rd*t);if(h<.0015*t){hit=true;break;}t+=h*STEP;if(t>7.)break;}
  if(!hit){O=vec4(0.);return;}
- vec3 p=ro+rd*t;vec2 e=vec2(.003,0);
- vec3 n=normalize(vec3(map(p+e.xyy)-map(p-e.xyy),map(p+e.yxy)-map(p-e.yxy),map(p+e.yyx)-map(p-e.yyx)));
+ vec3 p=ro+rd*t;const vec2 k=vec2(1,-1);const float ee=.003;
+ // Normal con 4 muestras (tetraedro) en vez de 6: mismo resultado, menos trabajo.
+ vec3 n=normalize(k.xyy*map(p+k.xyy*ee)+k.yyx*map(p+k.yyx*ee)+k.yxy*map(p+k.yxy*ee)+k.xxx*map(p+k.xxx*ee));
  vec3 rf=reflect(rd,n);float fr=pow(1.-max(dot(n,-rd),0.),5.);
  float ao=clamp(map(p+n*.09)/.09,0.,1.);ao=.35+.65*ao;
  vec3 R1=env(rf),col;
@@ -122,7 +125,7 @@ void main(){
     const P=gl.createProgram();gl.attachShader(P,mk(gl.VERTEX_SHADER,VS));gl.attachShader(P,mk(gl.FRAGMENT_SHADER,FS));gl.linkProgram(P);
     if(!gl.getProgramParameter(P,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(P)||'link_error');
     gl.useProgram(P);
-    for(const n of ['CEN','SC','T','E','SPK','GLW','DROPS','FIN','C','SQ','D','CUR'])U[n]=gl.getUniformLocation(P,n);
+    for(const n of ['CEN','SC','T','E','SPK','GLW','DROPS','FIN','C','SQ','D','CUR','STEP'])U[n]=gl.getUniformLocation(P,n);
     const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
     const vao=gl.createVertexArray();gl.bindVertexArray(vao);const l=gl.getAttribLocation(P,'p');gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);
     canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();ok=false;stage.classList.add('metal-fallback');});
@@ -140,21 +143,32 @@ void main(){
   function announce(text){if(text!==lastStatus){status.textContent=text;lastStatus=text;}}
   function view(){
     const w=stage.clientWidth,h=stage.clientHeight,m=Math.min(w,h);
-    return {w,h,cx:w/2+off.x,cy:h*.5+off.y,sc:m*1.18};
+    return {w,h,cx:w/2+off.x,cy:h*.47+off.y,sc:m*1.18};
   }
+  // Resolución interna: el metal es liso, así que se dibuja a ~70 % y el navegador lo agranda sin que se note.
+  const BASE_SCALE=.72;
   function resize(){
-    const dpr=Math.min(2,window.devicePixelRatio||1)*quality;
+    const dpr=Math.min(2,window.devicePixelRatio||1)*BASE_SCALE*quality;
     const w=Math.max(1,Math.round(stage.clientWidth*dpr)),h=Math.max(1,Math.round(stage.clientHeight*dpr));
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     return dpr;
   }
+  // Cuadros por segundo: 60 cuando conversa o la tocas; 30 en reposo (se mueve lento, se ve igual de fluido).
+  // En iPhones con pantalla de 120 Hz también se limita a 60: es la mitad del trabajo.
+  let lastDraw=0;
+  function active(){return drag||finger.r>.02||pulse>0||state==='SPEAKING'||state==='LISTENING'||state==='THINKING'||Math.abs(off.x)+Math.abs(off.y)>.5;}
   function frame(now){
     raf=0;
-    if(document.hidden||document.body.classList.contains('loky-seismic-mode')||document.querySelector('.loky-seismic-mode')){last=0;schedule(400);return;}
+    const minGap=active()?15.5:32;
+    if(lastDraw&&now-lastDraw<minGap){schedule();return;}
+    lastDraw=now;
+    // En segundo plano, en Sismos o con una ventana de pantalla completa encima, la esfera no se dibuja.
+    if(document.hidden||document.querySelector('.loky-seismic-mode')||$('app')?.inert){last=0;schedule(400);return;}
     const dt=last?Math.min(.05,(now-last)/1000):.016;last=now;
     // Calidad adaptable: baja la resolución si el iPhone no llega a ~40 cuadros por segundo.
     frameAvg=frameAvg*.92+dt*1000*.08;frames++;
-    if(frames>40&&frames%30===0){if(frameAvg>25&&quality>.5)quality=Math.max(.5,quality-.12);else if(frameAvg<17&&quality<1)quality=Math.min(1,quality+.06);}
+    const budget=active()?20:38;
+    if(frames>40&&frames%30===0){if(frameAvg>budget&&quality>.6)quality=Math.max(.6,quality-.1);else if(frameAvg<budget*.8&&quality<1)quality=Math.min(1,quality+.05);}
     const next=resolveState();if(next!==state){state=next;announceState();}
     const look=LOOK[state]||LOOK.IDLE,k=1-Math.exp(-dt*4);
     for(let i=0;i<3;i++)color[i]+=(look.c[i]-color[i])*k;
@@ -176,7 +190,7 @@ void main(){
     const dpr=resize(),v=view(),H=stage.clientHeight;
     gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform2f(U.CEN,v.cx*dpr,(H-v.cy)*dpr);gl.uniform1f(U.SC,v.sc*dpr);gl.uniform1f(U.T,clock);gl.uniform1f(U.E,energy);
-    gl.uniform1f(U.SPK,settings.spikes);gl.uniform1f(U.GLW,settings.glow);gl.uniform1f(U.DROPS,settings.drops?1:0);gl.uniform1f(U.FIN,settings.finish);
+    gl.uniform1f(U.SPK,settings.spikes);gl.uniform1f(U.GLW,settings.glow);gl.uniform1f(U.DROPS,settings.drops?1:0);gl.uniform1f(U.FIN,settings.finish);gl.uniform1f(U.STEP,.58);
     const dim=state==='SILENCED'?.55:1;gl.uniform3f(U.C,color[0]/255*dim,color[1]/255*dim,color[2]/255*dim);
     const kk=4.2/.95/v.sc;
     if(finger.r>.02)gl.uniform4f(U.CUR,(finger.x-v.cx)*kk,(v.cy-finger.y)*kk+.05,0,26*kk*finger.r);else gl.uniform4f(U.CUR,0,0,0,0);
@@ -284,16 +298,53 @@ void main(){
   document.addEventListener('visibilitychange',()=>{if(document.hidden){drag=null;finger.on=false;}else schedule();});
   new ResizeObserver(()=>schedule()).observe(stage);
 
+  // ── Diagnóstico de la conversación: envía a la nube de LOKY (Cloudflare) qué pasa con la conexión a
+  // Gemini en este celular (abre, configura, cierra, errores). Sin audio, sin texto de la conversación ni claves.
+  const DIAG={sent:0,queue:[],timer:0,t0:Date.now()};
+  function diag(event,detail){
+    if(DIAG.sent>=150)return;
+    DIAG.queue.push({t:Math.round((Date.now()-DIAG.t0)/100)/10,e:event,d:detail==null?undefined:String(detail).slice(0,300)});
+    if(!DIAG.timer)DIAG.timer=setTimeout(flushDiag,2500);
+  }
+  function flushDiag(){
+    DIAG.timer=0;const cap=(()=>{try{return localStorage.getItem('loky_pc4_device_capability_v1')||'';}catch{return '';}})();
+    if(!cap||!DIAG.queue.length||!window.LOKY_CLOUD_BASE){DIAG.queue.length=0;return;}
+    const events=DIAG.queue.splice(0,40);DIAG.sent+=events.length;
+    const ac=window.LOKY_PC4_LIVE?.state;
+    fetch(window.LOKY_CLOUD_BASE+'/diag',{method:'POST',keepalive:true,headers:{'content-type':'application/json','x-loky-device':cap},
+      body:JSON.stringify({v:VERSION,ua:navigator.userAgent.slice(0,120),standalone:!!navigator.standalone,label:$('conversationState')?.textContent,desired:!!ac?.desired,setupReady:!!ac?.setupReady,events})}).catch(()=>{});
+  }
+  for(const kind of ['warn','error']){const orig=console[kind].bind(console);console[kind]=(...args)=>{try{const text=args.map(x=>x instanceof Error?(x.name+': '+x.message):typeof x==='object'?JSON.stringify(x):String(x)).join(' ');if(/LOKY|Live|audio|mic|token|socket|setup/i.test(text))diag(kind,text);}catch{}orig(...args);};}
+  window.addEventListener('error',e=>diag('error',e.message));
+  window.addEventListener('unhandledrejection',e=>diag('rejection',e.reason?.message||e.reason));
+  new MutationObserver(()=>diag('state',$('conversationState')?.textContent)).observe($('conversationState'),{childList:true,subtree:true,characterData:true});
+  function watchSocket(ws){
+    if(ws.__lokyDiag)return;ws.__lokyDiag=1;const t=Date.now();let first=0,count=0;
+    diag('ws-setup-sent',(ws.url||'').split('?')[0].split('.').pop());
+    ws.addEventListener('message',async ev=>{count++;if(first>=4)return;first++;
+      try{let d=ev.data;if(d instanceof Blob)d=await d.text();else if(d instanceof ArrayBuffer)d=new TextDecoder().decode(d);const j=JSON.parse(d);
+        diag('ws-msg',Object.keys(j.serverContent||j).join(',')+(j.error?(' '+JSON.stringify(j.error)):''));}catch(x){diag('ws-msg-parse',x.message);}});
+    ws.addEventListener('error',()=>diag('ws-error',(Date.now()-t)+'ms'));
+    ws.addEventListener('close',ev=>{diag('ws-close',ev.code+' '+(ev.reason||'')+' tras '+(Date.now()-t)+'ms, '+count+' mensajes');flushDiag();});
+  }
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(AC&&!AC.__lokyDiag){const proto=AC.prototype,origResume=proto.resume;proto.resume=function(){const r=origResume.call(this);r?.then?.(()=>diag('audio-resume',this.state+' '+this.sampleRate)).catch?.(e=>diag('audio-resume-fail',e.message));return r;};AC.__lokyDiag=1;}
+  if(navigator.mediaDevices?.getUserMedia){const gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=c=>gum(c).then(st=>{diag('mic-ok',st.getAudioTracks()[0]?.getSettings?.().sampleRate);return st;},e=>{diag('mic-fail',e.name+' '+e.message);throw e;});}
+  const tokenFetch=window.fetch.bind(window);
+  window.fetch=(input,init)=>{const url=String(input?.url||input);const p=tokenFetch(input,init);if(/\/m\/token$/.test(url))p.then(r=>diag('token',r.status)).catch(e=>diag('token-fail',e.message));return p;};
+
   // La identidad visual que Gemini conoce: ya no es un perro, es la esfera.
   const previousSend=WebSocket.prototype.send;
   WebSocket.prototype.send=function(data){
     if(typeof data==='string'&&data.startsWith('{"setup":')&&String(this.url||'').includes('BidiGenerateContentConstrained')){
+      watchSocket(this);
       try{const p=JSON.parse(data);if(p.setup&&!p.setup.sessionResumption?.handle){
         p.setup.systemInstruction=p.setup.systemInstruction||{parts:[]};p.setup.systemInstruction.parts=p.setup.systemInstruction.parts||[];
         p.setup.systemInstruction.parts.push({text:'Tu presencia visual en LOKY Mobile es una esfera de metal líquido, la misma de LOKY PC: cambia de color y se agita cuando escuchas, piensas y hablas. No eres una mascota ni un perro. El usuario puede tocarla o arrastrarla con el dedo.'});
         data=JSON.stringify(p);
       }}catch(error){console.warn('Esfera setup',error.message);}
     }
+    if(typeof data==='string'&&data.length<200&&String(this.url||'').includes('BidiGenerateContentConstrained')){try{const k=Object.keys(JSON.parse(data).realtimeInput||{})[0];if(k&&k!=='audio')diag('ws-send',k);}catch{}}
     return previousSend.call(this,data);
   };
 
