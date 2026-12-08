@@ -1,7 +1,7 @@
-const VERSION='loky-pc4-mobile-ios-0.3.9-metal-sphere4-vol1';
+const VERSION='loky-pc4-mobile-ios-0.4.0-metal-sphere4-vol2';
 const CACHE=`${VERSION}-shell`;
 const SHELL=[
-  './','./index.html','./mobile.css','./pet-mobile.css','./sphere-shell.css?v=metal3','./sphere-shell.js?v=metal4',
+  './','./index.html','./mobile.css','./pet-mobile.css','./sphere-shell.css?v=metal3','./sphere-shell.js?v=metal5',
   './pet-navigation.css?v=light1','./pet-navigation.js?v=light1','./app.js','./live-mobile.js',
   './ios-audio-stability.js','./mobile-features.js','./mobile-settings-plus.js','./mobile-background-alarm.js',
   './mobile-noise-guard.js','./mobile-seismic.js','./mobile-earth-reference.js',

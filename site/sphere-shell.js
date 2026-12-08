@@ -3,7 +3,7 @@
    para que Funciones, Ajustes, la activación y la conversación sigan igual. */
 (() => {
   'use strict';
-  const VERSION='0.3.8-metal-sphere4';
+  const VERSION='0.4.0-metal-sphere4';
   const $=id=>document.getElementById(id);
   const features=window.LOKY_PC4_FEATURES,live=window.LOKY_PC4_LIVE;
   const stage=document.querySelector('.pet-stage'),canvas=$('lokyMetal'),status=$('petStatus');

@@ -305,12 +305,7 @@
       const AudioContextCtor=window.AudioContext||window.webkitAudioContext;
       state.audioContext=new AudioContextCtor({latencyHint:'interactive'});
       if(state.audioContext.state!=='running')await state.audioContext.resume();
-      // Igual que hacía la versión que funcionaba: con el micrófono ya activo, pausar y reanudar el audio
-      // un instante para que el iPhone devuelva el volumen normal (si no, la voz de LOKY sale muy baja).
-      try{navigator.audioSession&&(navigator.audioSession.type='play-and-record');}catch{}
-      try{await state.audioContext.suspend();}catch{}
-      await new Promise(r=>setTimeout(r,70));
-      try{await state.audioContext.resume();}catch{}
+      // OJO: aquí NO se pausa y reanuda el audio: en el iPhone eso deja el micrófono en silencio otra vez.
       state.outGain=null;
       state.playCursor=0;
       startCapture();

@@ -8,7 +8,7 @@ const index=read('index.html'),shell=read('sphere-shell.js'),sw=read('sw.js'),na
 
 // La página carga la esfera y ya no carga la mascota ni la tienda.
 assert(index.includes('<canvas id="lokyMetal"'));
-assert(index.includes('<script src="./sphere-shell.js?v=metal4"></script>'));
+assert(index.includes('<script src="./sphere-shell.js?v=metal5"></script>'));
 assert(index.includes('<link rel="stylesheet" href="./sphere-shell.css?v=metal3">'));
 for(const gone of ['pet-renderer.js','pet-commands.js','pet-mobile.js','pet-store.js','pet-store-model.js','pet-store.css','id="mobilePet"','Mascota','Tienda'])
   assert(!index.includes(gone),'index.html todavía menciona '+gone);
@@ -41,7 +41,7 @@ assert(nav.includes("[['Esfera','actions'],['Funciones','tools'],['Ajustes','set
 assert(!nav.includes('window.LokyStore.open'));
 
 // Service Worker: guarda la esfera y no la mascota.
-assert(sw.includes("const VERSION='loky-pc4-mobile-ios-0.3.9-metal-sphere4-vol1'"));
-assert(sw.includes("'./sphere-shell.js?v=metal4'"));
+assert(sw.includes("const VERSION='loky-pc4-mobile-ios-0.4.0-metal-sphere4-vol2'"));
+assert(sw.includes("'./sphere-shell.js?v=metal5'"));
 for(const gone of ['pet-renderer','pet-commands','pet-store','pet-assets','store-assets','pet-mobile.js'])assert(!sw.includes(gone),'sw.js todavía guarda '+gone);
 console.log('mobile-metal-sphere: ok');
