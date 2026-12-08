@@ -14,3 +14,4 @@
 .metal-slider input{width:100%;accent-color:#7fd6ff;height:32px}
 #petMenu .pet-grid button[aria-pressed=true]{border-color:#7fd6ffaa;background:#2d597699;color:#eaf9ff}
 @media(prefers-reduced-motion:reduce){.pet-stage.metal-fallback::after{animation:none}}
+.pet-candidate #buildLabel{position:static;width:auto;height:auto;margin:0;overflow:visible;clip-path:none;white-space:nowrap;font-size:9px;letter-spacing:.08em;color:#6f8aa3}

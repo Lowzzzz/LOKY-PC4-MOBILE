@@ -3,7 +3,7 @@
    para que Funciones, Ajustes, la activación y la conversación sigan igual. */
 (() => {
   'use strict';
-  const VERSION='0.3.5-metal-sphere2';
+  const VERSION='0.3.6-metal-sphere3';
   const $=id=>document.getElementById(id);
   const features=window.LOKY_PC4_FEATURES,live=window.LOKY_PC4_LIVE;
   const stage=document.querySelector('.pet-stage'),canvas=$('lokyMetal'),status=$('petStatus');
@@ -327,6 +327,15 @@ void main(){
     ws.addEventListener('error',()=>diag('ws-error',(Date.now()-t)+'ms'));
     ws.addEventListener('close',ev=>{diag('ws-close',ev.code+' '+(ev.reason||'')+' tras '+(Date.now()-t)+'ms, '+count+' mensajes');flushDiag();});
   }
+  // Cada 2 s, mientras la conversación está abierta (máx. 12 veces): ¿llega sonido del micrófono y qué decide el filtro?
+  let probes=0;
+  setInterval(()=>{
+    const st=window.LOKY_PC4_LIVE?.state;if(!st?.desired||probes>=12)return;probes++;
+    const tr=st.mediaStream?.getAudioTracks?.()[0],g=window.LOKY_PC4_NOISE_GUARD?.stats||{};
+    diag('mic-probe',JSON.stringify({ctx:st.audioContext?.state,sr:st.audioContext?.sampleRate,track:tr?{rs:tr.readyState,muted:tr.muted,en:tr.enabled}:null,
+      proc:!!st.micProcessor,noise:+(st.noiseFloor||0).toFixed(4),start:st.startFrames,pre:st.preRoll?.length,speaking:!!st.userSpeaking,
+      playing:st.playing?.size||0,guard:{a:g.analysedFrames,q:g.quietFrames,v:g.voiceLikeFrames,rej:g.rejectedNoiseFrames,ok:g.confirmedVoiceFrames,w:g.processorsWrapped}}));
+  },2000);
   const AC=window.AudioContext||window.webkitAudioContext;
   if(AC&&!AC.__lokyDiag){const proto=AC.prototype,origResume=proto.resume;proto.resume=function(){const r=origResume.call(this);r?.then?.(()=>diag('audio-resume',this.state+' '+this.sampleRate)).catch?.(e=>diag('audio-resume-fail',e.message));return r;};AC.__lokyDiag=1;}
   if(navigator.mediaDevices?.getUserMedia){const gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=c=>gum(c).then(st=>{diag('mic-ok',st.getAudioTracks()[0]?.getSettings?.().sampleRate);return st;},e=>{diag('mic-fail',e.name+' '+e.message);throw e;});}
