@@ -1,0 +1,44 @@
+// LOKY PC4 Mobile 0.3.3 · la esfera de metal líquido reemplaza a la mascota.
+const assert=require('assert');
+const fs=require('fs');
+const path=require('path');
+const site=path.join(__dirname,'..','..','site');
+const read=f=>fs.readFileSync(path.join(site,f),'utf8');
+const index=read('index.html'),shell=read('sphere-shell.js'),sw=read('sw.js'),nav=read('pet-navigation.js'),css=read('sphere-shell.css');
+
+// La página carga la esfera y ya no carga la mascota ni la tienda.
+assert(index.includes('<canvas id="lokyMetal"'));
+assert(index.includes('<script src="./sphere-shell.js?v=metal1"></script>'));
+assert(index.includes('<link rel="stylesheet" href="./sphere-shell.css?v=metal1">'));
+for(const gone of ['pet-renderer.js','pet-commands.js','pet-mobile.js','pet-store.js','pet-store-model.js','pet-store.css','id="mobilePet"','Mascota','Tienda'])
+  assert(!index.includes(gone),'index.html todavía menciona '+gone);
+for(const gone of ['pet-renderer.js','pet-commands.js','pet-mobile.js','pet-store.js','pet-store-model.js','pet-store.css','pet-assets','store-assets','assets/owner3d','assets/owner3d-rig-v2'])
+  assert(!fs.existsSync(path.join(site,gone)),'debe borrarse '+gone);
+assert(fs.existsSync(path.join(site,'assets/owner3d-rig-v3')),'el tutor de idiomas sigue usando owner3d-rig-v3');
+
+// El sombreador es el de LOKY PC: púas de ferrofluido (42 direcciones), gotas, acabados y la gota del dedo.
+for(const piece of ['uniform vec3 D[42]','float body(vec3 p)','float bead(vec3 p)','vec3 env(vec3 d)','FIN<.5','DROPS>.5','smin(d,bead(p)'])
+  assert(shell.includes(piece),'falta '+piece);
+// Colores por estado y API que usa el menú.
+for(const s of ['IDLE','LISTENING','THINKING','SPEAKING','RECONNECTING','ERROR','SILENCED'])assert(shell.includes(s+':{c:'));
+for(const k of ['act','stop','resolveState','openMenu','renderSection:renderTab','inspect'])assert(shell.includes(k));
+assert(shell.includes("window.LokyMobilePet="));
+// Gemini ya no recibe la herramienta del perro.
+assert(!shell.includes('mobile_pet_action'));
+assert(shell.includes('esfera de metal líquido'));
+// Calidad adaptable y pausa en segundo plano o en modo Sismos.
+assert(shell.includes('quality=Math.max(.5'));
+assert(shell.includes('document.hidden'));
+assert(shell.includes('loky-seismic-mode'));
+assert(css.includes('.pet-candidate .loky-seismic-mode #lokyMetal{display:none}'));
+assert(css.includes('metal-fallback'));
+
+// El menú: Esfera, Funciones y Ajustes (sin Tienda, Cuidados ni Inventario).
+assert(nav.includes("[['Esfera','actions'],['Funciones','tools'],['Ajustes','settings']]"));
+assert(!nav.includes('window.LokyStore.open'));
+
+// Service Worker: guarda la esfera y no la mascota.
+assert(sw.includes("const VERSION='loky-pc4-mobile-ios-0.3.4-metal-sphere1-cloudflare2'"));
+assert(sw.includes("'./sphere-shell.js?v=metal1'"));
+for(const gone of ['pet-renderer','pet-commands','pet-store','pet-assets','store-assets','pet-mobile.js'])assert(!sw.includes(gone),'sw.js todavía guarda '+gone);
+console.log('mobile-metal-sphere: ok');

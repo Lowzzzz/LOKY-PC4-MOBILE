@@ -1,6 +1,6 @@
 /* Isolated Mobile candidate. Existing feature styles remain owned by their modules. */
 .pet-candidate{--pet-line:#94ceec28;--pet-soft:#a6bdcf;background:#071222}
-.pet-candidate .app-shell{height:100svh;height:100dvh;min-height:0;grid-template-rows:auto minmax(140px,1fr) auto auto auto;background:#071526 url('./pet-assets/room-mobile.webp') center bottom/cover no-repeat;max-width:760px;margin:auto}
+.pet-candidate .app-shell{height:100svh;height:100dvh;min-height:0;grid-template-rows:auto minmax(140px,1fr) auto auto auto;background:#05070d;max-width:760px;margin:auto}
 .pet-candidate .topbar{height:auto;min-height:calc(78px + env(safe-area-inset-top));padding:calc(16px + env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) 14px max(22px,env(safe-area-inset-left));background:linear-gradient(#07172b70,#0b203a25);border-bottom:1px solid #94cfff20;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .pet-candidate .brand{font-size:20px;letter-spacing:.12em;gap:10px}.brand .paw{font-size:25px}.brand small{display:block;font-size:8px;letter-spacing:.16em;color:#8baac3;margin-top:4px}
 .pet-candidate button{cursor:pointer;touch-action:manipulation}.pet-candidate button:focus-visible,.pet-candidate canvas:focus-visible,.pet-candidate input:focus-visible{outline:2px solid #77e6ff;outline-offset:3px}

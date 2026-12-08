@@ -14,20 +14,19 @@
   <link rel="apple-touch-icon" href="./icons/icon-180.png">
   <link rel="stylesheet" href="./mobile.css">
   <link rel="stylesheet" href="./pet-mobile.css">
-  <link rel="stylesheet" href="./pet-store.css?v=store-raster1">
   <link rel="stylesheet" href="./pet-navigation.css?v=light1">
+  <link rel="stylesheet" href="./sphere-shell.css?v=metal1">
 </head>
 <body class="pet-candidate" data-pet-mode="integrated">
   <main id="app" class="app-shell" aria-label="LOKY PC4 Mobile iOS">
     <header class="topbar">
-      <div class="brand"><span class="paw" aria-hidden="true"><svg viewBox="0 0 32 32"><ellipse cx="7" cy="11" rx="3.5" ry="4.8" transform="rotate(-25 7 11)"/><ellipse cx="13" cy="6" rx="3.3" ry="4.5"/><ellipse cx="21" cy="7" rx="3.3" ry="4.5" transform="rotate(15 21 7)"/><ellipse cx="27" cy="13" rx="3.3" ry="4.5" transform="rotate(30 27 13)"/><path d="M8 25c-2-5 4-13 9-12s11 9 8 13c-2 3-5 0-8 0s-7 3-9-1Z"/></svg></span><div><strong>LOKY</strong><small id="petConnection">VISTA PREVIA</small></div></div>
+      <div class="brand"><span class="paw metal-dot" aria-hidden="true"></span><div><strong>LOKY</strong><small id="petConnection">VISTA PREVIA</small></div></div>
       <button id="petMenuButton" class="glass-button" aria-label="Abrir menú" aria-expanded="false" aria-controls="petMenu">☰</button>
     </header>
-    <section class="stage pet-stage" aria-label="Habitación de LOKY">
-      <div class="room" aria-hidden="true"></div>
-      <span class="preview-tag">TU COMPAÑERO</span>
-      <canvas id="mobilePet" tabindex="0" role="button" aria-label="LOKY: toca para saludar o arrastra para mover"></canvas>
-      <p id="petStatus" role="status">Preparando a LOKY…</p>
+    <section class="stage pet-stage" aria-label="Esfera de LOKY">
+            <span class="preview-tag">TU COMPAÑERO</span>
+      <canvas id="lokyMetal" tabindex="0" role="img" aria-label="LOKY: esfera de metal líquido. Toca para que reaccione o arrástrala"></canvas>
+      <p id="petStatus" role="status">Preparando la esfera…</p>
     </section>
     <section class="welcome"><span>UN RATITO CONTIGO</span><h1>¡Qué bueno verte!</h1><p>Estoy aquí para ti.</p></section>
     <section class="conversation-shell" aria-label="Conversación LOKY">
@@ -59,16 +58,16 @@
     </section>
 
     <footer class="footer">
-      <span id="buildLabel">iOS 0.3.3 · GEMINI LIVE NATIVE</span>
+      <span id="buildLabel">iOS 0.3.4 · GEMINI LIVE NATIVE</span>
       <button id="updateButton" class="update-button hidden" type="button">ACTUALIZAR</button>
     </footer>
 
     <aside id="statusSheet" class="status-sheet hidden" aria-label="Estado de LOKY PC4 Mobile">
       <button id="closeSheet" class="sheet-close" type="button" aria-label="Cerrar">×</button>
       <div class="sheet-title">LOKY PC4 MOBILE</div>
-      <div class="sheet-row"><span>Visual</span><strong>MASCOTA M2</strong></div>
-      <div class="sheet-row"><span>Cloud</span><strong>GITHUB PAGES</strong></div>
-      <div class="sheet-row"><span>Versión</span><strong>iOS 0.3.2</strong></div>
+      <div class="sheet-row"><span>Visual</span><strong>ESFERA METAL LÍQUIDO</strong></div>
+      <div class="sheet-row"><span>Cloud</span><strong>CLOUDFLARE</strong></div>
+      <div class="sheet-row"><span>Versión</span><strong>iOS 0.3.4</strong></div>
       <div class="sheet-row"><span>Conversación</span><strong>GEMINI LIVE NATIVO</strong></div>
       <div class="sheet-row"><span>Audio</span><strong>PCM16 16K → 24K · iOS STABLE</strong></div>
       <div class="sheet-row"><span>Seguridad</span><strong>TOKEN EFÍMERO</strong></div>
@@ -95,14 +94,10 @@
   <script src="./mobile-earth-reference.js?v=0.3.2r4f6"></script>
   <dialog id="petMenu" aria-labelledby="petMenuTitle">
     <header><div><span class="eyebrow">LOKY MOBILE</span><h2 id="petMenuTitle">Tu espacio</h2></div><button id="petMenuClose" class="glass-button" aria-label="Cerrar menú">✕</button></header>
-    <nav aria-label="Secciones"><button data-tab="actions" aria-selected="true">Mascota</button><button data-tab="care">Cuidados</button><button data-tab="store">Tienda</button><button data-tab="tools">Funciones</button></nav>
+    <nav aria-label="Secciones"><button data-tab="actions" aria-selected="true">Esfera</button><button data-tab="tools">Funciones</button></nav>
     <div id="petMenuContent"></div>
   </dialog>
-  <script src="./pet-commands.js"></script>
-  <script src="./pet-renderer.js"></script>
-  <script src="./pet-mobile.js?v=nav3"></script>
-  <script src="./pet-store-model.js?v=store-raster1"></script>
-  <script src="./pet-store.js?v=nav3"></script>
+  <script src="./sphere-shell.js?v=metal1"></script>
   <script src="./pet-navigation.js?v=light1"></script>
 </body>
 </html>

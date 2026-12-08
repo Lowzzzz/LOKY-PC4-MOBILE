@@ -6,7 +6,7 @@
   const menuButton=document.getElementById('petMenuButton'),title=document.getElementById('petMenuTitle');
   const oldHeader=menu.querySelector('header');
   let trail=[],current='home',switching=0,nativePage=null,languagePage=null;
-  const names={home:'Tu espacio',actions:'Mascota',care:'Cuidados',tools:'Funciones',settings:'Configuración',voice:'Voz y audio',memory:'Memoria y agenda',alarms:'Alarmas',language:'Idioma',appearance:'Apariencia'};
+  const names={home:'Tu espacio',actions:'Esfera',tools:'Funciones',settings:'Configuración',voice:'Voz y audio',memory:'Memoria y agenda',alarms:'Alarmas',language:'Idioma',appearance:'Apariencia'};
   // Lightweight line icons, no generated assets or GPU renderer.
   const symbols={
     actions:'<path d="M24 28 13 19 7 39l15 11m36-22 11-9 6 20-15 11"/><rect x="20" y="22" width="42" height="42" rx="16"/><rect x="27" y="36" width="28" height="19" rx="7"/><path d="M33 43v3m16-3v3m-12 4q4 3 8 0"/>',
@@ -22,7 +22,7 @@
     seismic:'<circle cx="41" cy="41" r="29"/><path d="M12 42h15l7-15 10 30 8-16h18M41 12q-18 29 0 58m0-58q18 29 0 58"/>',
     appearance:'<path d="M15 19h52v43H15Z"/><path d="m19 56 16-19 12 10 9-11 7 20"/><circle cx="53" cy="28" r="5"/>'
   };
-  symbols.actions='<path d="M29 64c-8-11 5-29 12-29s20 18 12 29c-4 6-8 0-12 0s-8 6-12 0Z"/><ellipse cx="18" cy="31" rx="6" ry="9"/><ellipse cx="33" cy="19" rx="6" ry="9"/><ellipse cx="49" cy="19" rx="6" ry="9"/><ellipse cx="64" cy="31" rx="6" ry="9"/>';
+  symbols.actions='<circle cx="41" cy="41" r="24"/><path d="M41 9v8m0 48v8M9 41h8m48 0h8M18 18l6 6m34 34 6 6M64 18l-6 6M24 58l-6 6"/><path d="M31 33q5-6 12-5"/>';
   symbols.voice='<path d="M11 31h16l20-17v54L27 51H11ZM58 28q15 13 0 26m8-36q25 23 0 46"/>';
   symbols.language='<circle cx="41" cy="41" r="28"/><ellipse cx="41" cy="41" rx="13" ry="28"/><path d="M14 41h54M19 25h44M19 57h44"/>';
   symbols.notifications='<path d="M19 59h44l-6-10V33a16 16 0 0 0-32 0v16ZM34 68q7 8 14 0M41 11v6"/>';
@@ -31,7 +31,7 @@
   function button(label,fn,cls=''){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;b.onclick=fn;return b;}
   const backButton=button('← Atrás',back,'nav-back');backButton.setAttribute('aria-label','Atrás');
   oldHeader.prepend(backButton);oldHeader.classList.add('nav-header');
-  const brand=document.createElement('div');brand.className='nav-brand';brand.innerHTML='<svg viewBox="0 0 100 90" class="nav-icon" aria-hidden="true"><path d="M36 65c-9-15 6-33 14-33s23 18 14 33c-4 8-10 0-14 0s-10 8-14 0Z"/><ellipse cx="28" cy="30" rx="7" ry="10"/><ellipse cx="43" cy="19" rx="7" ry="10"/><ellipse cx="59" cy="19" rx="7" ry="10"/><ellipse cx="74" cy="30" rx="7" ry="10"/></svg>'+'<span><b>LOKY</b><small>Mobile</small></span>';oldHeader.prepend(brand);
+  const brand=document.createElement('div');brand.className='nav-brand';brand.innerHTML='<span class="paw metal-dot" aria-hidden="true"></span>'+'<span><b>LOKY</b><small>Mobile</small></span>';oldHeader.prepend(brand);
   oldHeader.querySelector('.eyebrow').hidden=true;
   const titleWrap=document.createElement('div');titleWrap.className='nav-title';title.before(titleWrap);titleWrap.append(title);
   document.getElementById('petMenuClose').onclick=dismiss;
@@ -75,20 +75,18 @@
   }
   function show(route){
     cleanupNative();current=route;
-    if(route==='store'||route==='inventory'){
-      suspendMenu();window.LokyStore.open({view:route==='inventory'?'inventory':'shop',onClose:returnBack=>{if(returnBack)back();else dismiss();}});return;
-    }
+    if(['store','inventory','care'].includes(route))route=current='actions';
     if(['voice','memory','alarms','notifications'].includes(route)){native(route);return;}
     if(route==='language'){language();return;}
     if(route==='seismic'){dismiss();window.LOKY_PC4_SEISMIC.toggle();return;}
     // Park the original activation controls through the existing renderer before replacing content.
-    pet.renderSection(route==='home'||route==='settings'||route==='appearance'?'care':route);
+    pet.renderSection(['home','settings','appearance'].includes(route)?'home':route);
     if(['home','settings','appearance'].includes(route))content.replaceChildren();
     menu.dataset.mode=route;title.textContent=names[route]||'Tu espacio';brand.hidden=true;backButton.hidden=false;backButton.textContent='←';
     menu.querySelector('nav').hidden=['home','settings','appearance'].includes(route);
     if(route==='home'){
       const grid=document.createElement('div');grid.className='nav-home-grid';
-      for(const [label,key] of [['Mascota','actions'],['Cuidados','care'],['Tienda','store'],['Funciones','tools'],['Ajustes','settings'],['Inventario','inventory']])grid.append(card(label,key,()=>open(key)));
+      for(const [label,key] of [['Esfera','actions'],['Funciones','tools'],['Ajustes','settings']])grid.append(card(label,key,()=>open(key)));
       content.append(grid);
     }else if(route==='settings'){
       const list=document.createElement('div');list.className='nav-settings-list';
@@ -101,7 +99,7 @@
         list.append(row);
       }content.append(list);
     }else if(route==='appearance'){
-      const p=document.createElement('p');p.className='nav-pending';p.textContent='La apariencia actual de LOKY se conserva. Todavía no hay un selector de apariencia en Mobile.';content.append(p,button('Ver controles de mascota',()=>open('actions'),'glass-button'));
+      open('actions');return;
     }else if(route==='tools'){
       const mapping={'Configuración':'settings','Memorias y agenda':'memory','Aprender idiomas':'language','Alarmas':'alarms'};
       for(const b of content.querySelectorAll('button'))if(mapping[b.textContent])b.onclick=()=>open(mapping[b.textContent]);

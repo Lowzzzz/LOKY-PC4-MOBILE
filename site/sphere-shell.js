@@ -1,0 +1,303 @@
+/* LOKY PC4 Mobile · Esfera de metal líquido (la misma de LOKY PC) en lugar de la mascota.
+   Mantiene la API que usa el menú (window.LokyMobilePet: renderSection, openMenu, resolveState…)
+   para que Funciones, Ajustes, la activación y la conversación sigan igual. */
+(() => {
+  'use strict';
+  const VERSION='0.3.3-metal-sphere1';
+  const $=id=>document.getElementById(id);
+  const features=window.LOKY_PC4_FEATURES,live=window.LOKY_PC4_LIVE;
+  const stage=document.querySelector('.pet-stage'),canvas=$('lokyMetal'),status=$('petStatus');
+  const menu=$('petMenu'),content=$('petMenuContent'),activation=$('activationPanel');
+  const integrated=document.body.dataset.petMode==='integrated';
+  const parking=document.createElement('div');parking.hidden=true;document.body.append(parking);parking.append(activation);
+
+  // ── Ajustes de la esfera (los mismos de LOKY PC: acabado, púas, brillo, gotas) ──
+  const STORE='loky.mobile.metal.settings';
+  const DEFAULTS={finish:0,spikes:.7,glow:.6,drops:true};
+  let settings={...DEFAULTS};
+  try{Object.assign(settings,JSON.parse(localStorage.getItem(STORE)||'{}'));}catch{}
+  const save=()=>{try{localStorage.setItem(STORE,JSON.stringify(settings));}catch{}};
+
+  // ── Estados de la conversación → color y energía de la esfera ──
+  const LOOK={
+    IDLE:{c:[57,169,255],e:.14,s:1},
+    LISTENING:{c:[66,215,255],e:.32,s:1.15},
+    THINKING:{c:[153,108,255],e:.42,s:1.5},
+    SPEAKING:{c:[70,230,196],e:.55,s:1.35},
+    RECONNECTING:{c:[255,185,74],e:.3,s:1.2},
+    ERROR:{c:[255,96,110],e:.2,s:.8},
+    SILENCED:{c:[120,130,150],e:.06,s:.55},
+  };
+  function resolveState(){
+    if(features?.silenced)return 'SILENCED';
+    const s=live?.state,label=($('conversationState')?.textContent||'').trim().toUpperCase();
+    if(/RECONECTANDO|CONECTANDO/.test(label))return 'RECONNECTING';
+    if(label==='NO CONECTADO')return 'ERROR';
+    if(s?.userSpeaking)return 'LISTENING';
+    if(s?.playing?.size>0||label==='LOKY HABLANDO')return 'SPEAKING';
+    if(label==='PENSANDO')return 'THINKING';
+    return s?.desired&&s?.setupReady?'LISTENING':'IDLE';
+  }
+
+  // ── Render WebGL2 (sombreador portado de app/gpu/metal-sphere.js de LOKY PC) ──
+  const VS=`#version 300 es
+in vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
+  const FS=`#version 300 es
+precision highp float;
+uniform vec2 CEN;uniform float T,E,SPK,GLW,DROPS,FIN,SC;uniform vec3 C,SQ;uniform vec3 D[42];uniform vec4 CUR;out vec4 O;
+float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+ return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm3(vec3 p){float a=.5,s=0.;for(int i=0;i<3;i++){s+=a*n3(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return s;}
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
+float body(vec3 p){
+ float r0=length(p);if(r0>2.2)return r0-1.68;
+ vec3 q=p;q.xz*=rot(T*.18);q.yz*=rot(T*.07);
+ float r=length(q);vec3 n=q/max(r,1e-4);
+ float wob=(fbm3(q*1.5+vec3(0,T*.25,0))-.5)*.15;
+ float d1=-1.,d2=-1.;int i1=0,i2=0;
+ for(int i=0;i<42;i++){float d=dot(n,D[i]);if(d>d1){d2=d1;i2=i1;d1=d;i1=i;}else if(d>d2){d2=d;i2=i;}}
+ float s1=pow(1.-smoothstep(0.,.31,sqrt(max(0.,2.*(1.-d1)))),1.35);
+ float s2=pow(1.-smoothstep(0.,.31,sqrt(max(0.,2.*(1.-d2)))),1.35);
+ s1*=.85+.15*sin(T*3.+float(i1)*1.7);s2*=.85+.15*sin(T*3.+float(i2)*1.7);
+ float m=log(exp(7.*s1)+exp(7.*s2))/7.-.099;
+ float spike=max(m,0.)*(.05+SPK*(.24+E*.52));
+ float ripple=sin(n.y*14.-T*7.)*.012*E;
+ return r-1.-wob-spike-ripple;}
+// Gota del dedo: se aplasta un poco al moverse rápido y se funde con la esfera como líquido.
+float bead(vec3 p){vec3 q=p-CUR.xyz;vec2 n=SQ.yz;q.xy=vec2(dot(q.xy,n),dot(q.xy,vec2(-n.y,n.x)));
+ vec3 r=CUR.w*vec3(1.-SQ.x,1.+SQ.x*.55,1.+SQ.x*.3);float k0=length(q/r),k1=length(q/(r*r));return k0*(k0-1.)/max(k1,1e-5);}
+float map(vec3 p){
+ float d=length(p)<2.6?body(p):length(p)-1.68;
+ if(DROPS>.5){for(int i=0;i<3;i++){float fi=float(i),a=T*(.55+fi*.17)+fi*2.094;
+  vec3 c=vec3(cos(a)*1.55,sin(a*1.3+fi)*.45,sin(a)*1.55);c.xy*=rot(.4);
+  float rr=.13+.03*sin(T*2.+fi);d=smin(d,length(p-c)-rr,.42);}}
+ if(CUR.w>0.)d=smin(d,bead(p),max(1e-3,.34*clamp(CUR.w*14.,0.,1.)));
+ return d;}
+bool near(vec3 ro,vec3 rd,vec3 c,float r){vec3 o=ro-c;float b=dot(o,rd);return b*b-(dot(o,o)-r*r)>0.;}
+vec3 env(vec3 d){
+ vec3 c=mix(vec3(.01,.014,.03),vec3(.07,.09,.14),smoothstep(-.6,.7,d.y));
+ c+=vec3(1.)*smoothstep(.78,.96,dot(d,normalize(vec3(.15,1.,.25))))*2.6;
+ c+=mix(C,vec3(1.),.65)*smoothstep(.9,.988,dot(d,normalize(vec3(.95,.3,.55))))*2.8;
+ c+=vec3(.9,.95,1.)*smoothstep(.93,.99,dot(d,normalize(vec3(-.9,.45,.2))))*1.4;
+ c+=C*pow(max(dot(d,normalize(vec3(-.7,-.35,.55))),0.),4.)*1.3;
+ c+=C*.28*exp(-pow(d.y*6.,2.));
+ return c;}
+void main(){
+ vec2 uv=(gl_FragCoord.xy-CEN)/SC;vec3 ro=vec3(0,.05,4.2),rd=normalize(vec3(uv,-.95));
+ bool any=near(ro,rd,vec3(0),2.35)||(CUR.w>0.&&near(ro,rd,CUR.xyz,CUR.w*1.8+.36));
+ if(!any){O=vec4(0.);return;}
+ float t=1.5;bool hit=false;
+ for(int i=0;i<90;i++){float h=map(ro+rd*t);if(h<.0012*t){hit=true;break;}t+=h*.45;if(t>7.)break;}
+ if(!hit){O=vec4(0.);return;}
+ vec3 p=ro+rd*t;vec2 e=vec2(.003,0);
+ vec3 n=normalize(vec3(map(p+e.xyy)-map(p-e.xyy),map(p+e.yxy)-map(p-e.yxy),map(p+e.yyx)-map(p-e.yyx)));
+ vec3 rf=reflect(rd,n);float fr=pow(1.-max(dot(n,-rd),0.),5.);
+ float ao=clamp(map(p+n*.09)/.09,0.,1.);ao=.35+.65*ao;
+ vec3 R1=env(rf),col;
+ vec3 film=.5+.5*cos(6.2831*(fr*1.8+dot(n,vec3(.3,.5,.2))*.6+vec3(0.,.33,.67)+T*.04));
+ if(FIN<.5)col=R1*mix(vec3(.82,.86,.92),C,.22)*mix(.6,1.,fr);
+ else if(FIN<1.5)col=R1*mix(.09,1.,fr)+vec3(.006);
+ else col=R1*mix(C,vec3(1.),.15)*1.15*mix(.55,1.,fr);
+ col+=film*fr*(.35+.25*float(FIN>.5&&FIN<1.5));
+ col*=ao;
+ float crev=1.-ao;col+=C*crev*crev*(.4+E*2.2)*GLW*2.*max(dot(n,-rd),0.);
+ col+=C*fr*.35;
+ col=1.-exp(-col*1.25);col=pow(col,vec3(.95));
+ O=vec4(col,1.);}`;
+
+  const DIRS=(()=>{const t=(1+Math.sqrt(5))/2,V=[[-1,t,0],[1,t,0],[-1,-t,0],[1,-t,0],[0,-1,t],[0,1,t],[0,-1,-t],[0,1,-t],[t,0,-1],[t,0,1],[-t,0,-1],[-t,0,1]];
+    const nz=v=>{const l=Math.hypot(...v);return v.map(x=>x/l);};const out=V.map(nz);
+    for(let i=0;i<12;i++)for(let j=i+1;j<12;j++){const d=Math.hypot(V[i][0]-V[j][0],V[i][1]-V[j][1],V[i][2]-V[j][2]);if(Math.abs(d-2)<1e-6)out.push(nz(V[i].map((x,k)=>x+V[j][k])));}
+    return new Float32Array(out.flat());})();
+  const JIT=new Float32Array(DIRS.length);
+
+  let gl=null,U={},ok=false;
+  try{
+    gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,powerPreference:'high-performance'});
+    if(!gl)throw Error('webgl2_unavailable');
+    const mk=(t,s)=>{const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh)||'shader_error');return sh;};
+    const P=gl.createProgram();gl.attachShader(P,mk(gl.VERTEX_SHADER,VS));gl.attachShader(P,mk(gl.FRAGMENT_SHADER,FS));gl.linkProgram(P);
+    if(!gl.getProgramParameter(P,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(P)||'link_error');
+    gl.useProgram(P);
+    for(const n of ['CEN','SC','T','E','SPK','GLW','DROPS','FIN','C','SQ','D','CUR'])U[n]=gl.getUniformLocation(P,n);
+    const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+    const vao=gl.createVertexArray();gl.bindVertexArray(vao);const l=gl.getAttribLocation(P,'p');gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);
+    canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();ok=false;stage.classList.add('metal-fallback');});
+    ok=true;
+  }catch(error){console.warn('LOKY esfera:',error.message);stage.classList.add('metal-fallback');}
+
+  // ── Estado animado ──
+  let state='IDLE',color=[...LOOK.IDLE.c],energy=.14,speed=1,clock=0,last=0,raf=0;
+  let pulse=0,quality=1,frameAvg=16,frames=0,lastStatus='';
+  // Arrastre: la esfera sigue al dedo con un resorte y vuelve al centro al soltar.
+  const off={x:0,y:0,vx:0,vy:0};let drag=null;
+  // Gota del dedo (igual que la gota del puntero en LOKY PC).
+  const finger={x:0,y:0,on:false,r:0,vx:0,vy:0};const squash={q:0,nx:1,ny:0};
+
+  function announce(text){if(text!==lastStatus){status.textContent=text;lastStatus=text;}}
+  function view(){
+    const w=stage.clientWidth,h=stage.clientHeight,m=Math.min(w,h);
+    return {w,h,cx:w/2+off.x,cy:h*.5+off.y,sc:m*1.18};
+  }
+  function resize(){
+    const dpr=Math.min(2,window.devicePixelRatio||1)*quality;
+    const w=Math.max(1,Math.round(stage.clientWidth*dpr)),h=Math.max(1,Math.round(stage.clientHeight*dpr));
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+    return dpr;
+  }
+  function frame(now){
+    raf=0;
+    if(document.hidden||document.body.classList.contains('loky-seismic-mode')||document.querySelector('.loky-seismic-mode')){last=0;schedule(400);return;}
+    const dt=last?Math.min(.05,(now-last)/1000):.016;last=now;
+    // Calidad adaptable: baja la resolución si el iPhone no llega a ~40 cuadros por segundo.
+    frameAvg=frameAvg*.92+dt*1000*.08;frames++;
+    if(frames>40&&frames%30===0){if(frameAvg>25&&quality>.5)quality=Math.max(.5,quality-.12);else if(frameAvg<17&&quality<1)quality=Math.min(1,quality+.06);}
+    const next=resolveState();if(next!==state){state=next;announceState();}
+    const look=LOOK[state]||LOOK.IDLE,k=1-Math.exp(-dt*4);
+    for(let i=0;i<3;i++)color[i]+=(look.c[i]-color[i])*k;
+    let target=look.e;
+    if(state==='SPEAKING')target+=.32*Math.abs(Math.sin(clock*7.3)*Math.sin(clock*3.1+1.7));
+    if(state==='LISTENING'&&live?.state?.userSpeaking)target+=.25+.12*Math.sin(clock*9);
+    pulse=Math.max(0,pulse-dt*1.4);target+=pulse*.7;
+    energy+=(Math.min(1.2,target)-energy)*(1-Math.exp(-dt*6));
+    speed+=(look.s-speed)*k;clock+=dt*speed;
+    if(!drag){off.vx+=(-off.x*42-off.vx*9)*dt;off.vy+=(-off.y*42-off.vy*9)*dt;off.x+=off.vx*dt;off.y+=off.vy*dt;}
+    finger.r+=((finger.on?1:0)-finger.r)*(1-Math.exp(-dt*(finger.on?14:9)));
+    const spd=Math.hypot(finger.vx,finger.vy);squash.q+=(Math.min(.35,spd/2600)-squash.q)*(1-Math.exp(-dt*10));
+    if(spd>40){squash.nx=finger.vx/spd;squash.ny=-finger.vy/spd;}
+    finger.vx*=Math.exp(-dt*8);finger.vy*=Math.exp(-dt*8);
+    if(ok)draw();
+    schedule();
+  }
+  function draw(){
+    const dpr=resize(),v=view(),H=stage.clientHeight;
+    gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform2f(U.CEN,v.cx*dpr,(H-v.cy)*dpr);gl.uniform1f(U.SC,v.sc*dpr);gl.uniform1f(U.T,clock);gl.uniform1f(U.E,energy);
+    gl.uniform1f(U.SPK,settings.spikes);gl.uniform1f(U.GLW,settings.glow);gl.uniform1f(U.DROPS,settings.drops?1:0);gl.uniform1f(U.FIN,settings.finish);
+    const dim=state==='SILENCED'?.55:1;gl.uniform3f(U.C,color[0]/255*dim,color[1]/255*dim,color[2]/255*dim);
+    const kk=4.2/.95/v.sc;
+    if(finger.r>.02)gl.uniform4f(U.CUR,(finger.x-v.cx)*kk,(v.cy-finger.y)*kk+.05,0,26*kk*finger.r);else gl.uniform4f(U.CUR,0,0,0,0);
+    gl.uniform3f(U.SQ,squash.q,squash.nx,squash.ny);
+    for(let i=0;i<42;i++){const x=DIRS[i*3]+.035*Math.sin(clock*2.1+i),y=DIRS[i*3+1]+.035*Math.cos(clock*1.7+i*1.3),z=DIRS[i*3+2]+.035*Math.sin(clock*1.3+i*.7),l=Math.hypot(x,y,z);JIT[i*3]=x/l;JIT[i*3+1]=y/l;JIT[i*3+2]=z/l;}
+    gl.uniform3fv(U.D,JIT);gl.drawArrays(gl.TRIANGLES,0,3);
+  }
+  let timer=0;
+  function schedule(delay=0){if(raf||timer)return;if(delay){timer=setTimeout(()=>{timer=0;schedule();},delay);return;}raf=requestAnimationFrame(frame);}
+  function announceState(){
+    if(state==='SILENCED')announce('En silencio · toca Volver a hablar');
+    else if(state==='LISTENING')announce('Te escucho');
+    else if(state==='THINKING')announce('Estoy pensando…');
+    else if(state==='SPEAKING')announce('Hablando contigo');
+    else if(state==='IDLE')announce('Toca la esfera · arrástrala con el dedo');
+  }
+
+  // ── Toque y arrastre ──
+  const local=e=>{const r=stage.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};
+  stage.addEventListener('pointerdown',e=>{
+    if(e.button!==0||e.target.closest('button,input,a'))return;
+    const [x,y]=local(e),v=view(),onSphere=Math.hypot(x-v.cx,y-v.cy)<v.sc*.3;
+    drag={id:e.pointerId,x,y,ox:off.x,oy:off.y,moved:false,onSphere,t:performance.now()};
+    finger.x=x;finger.y=y;finger.on=!onSphere;finger.vx=finger.vy=0;
+    try{stage.setPointerCapture(e.pointerId);}catch{}
+  });
+  stage.addEventListener('pointermove',e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const [x,y]=local(e),dx=x-drag.x,dy=y-drag.y;
+    if(Math.hypot(dx,dy)>6)drag.moved=true;
+    const dt=Math.max(.008,(performance.now()-(drag.lt||drag.t))/1000);drag.lt=performance.now();
+    finger.vx=(x-finger.x)/dt;finger.vy=(y-finger.y)/dt;finger.x=x;finger.y=y;
+    if(drag.onSphere&&drag.moved){off.x=drag.ox+dx*.85;off.y=drag.oy+dy*.85;off.vx=off.vy=0;}
+    schedule();
+  });
+  function release(e){
+    if(!drag||drag.id!==e.pointerId)return;
+    const tap=!drag.moved&&e.type==='pointerup'&&drag.onSphere;drag=null;finger.on=false;
+    if(tap)act('saludar');
+  }
+  stage.addEventListener('pointerup',release);stage.addEventListener('pointercancel',release);
+  stage.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();act('saludar');}});
+
+  async function act(action){
+    pulse=action==='reposo'?0:1;
+    if(action==='saludar')announce('¡Hola!');
+    schedule();
+    return {executed:true,verified:true,action,evidence:{scope:'mobile_viewport',status:'sphere_pulse'}};
+  }
+  function stop(){pulse=0;off.vx=off.vy=0;}
+
+  // ── Menú (misma estructura; Mascota/Cuidados/Tienda se reemplazan por Esfera) ──
+  const button=(text,callback,cls='glass-button')=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.onclick=callback;return b;};
+  const grid=()=>{const g=document.createElement('div');g.className='pet-grid';content.append(g);return g;};
+  const paragraph=(text,className='')=>{const p=document.createElement('p');p.className=className;p.textContent=text;content.append(p);return p;};
+  function closeMenu(){menu.close();$('petMenuButton').setAttribute('aria-expanded','false');$('petMenuButton').focus();}
+  function openMenu(section='home'){if(window.LokyNavigation)return window.LokyNavigation.open(section);renderTab(section);if(!menu.open)menu.showModal();$('petMenuButton').setAttribute('aria-expanded','true');}
+  $('petMenuButton').onclick=()=>openMenu();$('petMenuClose').onclick=closeMenu;
+  menu.addEventListener('close',()=>{$('petMenuButton').setAttribute('aria-expanded','false');parking.append(activation);});
+  menu.addEventListener('click',event=>{if(event.target===menu){const r=menu.getBoundingClientRect();if(event.clientY<r.top||event.clientX<r.left||event.clientX>r.right)closeMenu();}});
+  for(const b of menu.querySelectorAll('[data-tab]'))b.onclick=()=>window.LokyNavigation?window.LokyNavigation.open(b.dataset.tab):renderTab(b.dataset.tab);
+
+  function slider(label,key,min,max,step){
+    const wrap=document.createElement('label');wrap.className='metal-slider';
+    const name=document.createElement('span');name.textContent=label;
+    const input=document.createElement('input');input.type='range';input.min=min;input.max=max;input.step=step;input.value=settings[key];
+    input.oninput=()=>{settings[key]=Number(input.value);save();pulse=Math.max(pulse,.35);schedule();};
+    wrap.append(name,input);content.append(wrap);return input;
+  }
+  function renderTab(next){
+    menu.dataset.mode=next;parking.append(activation);content.replaceChildren();
+    for(const b of menu.querySelectorAll('[data-tab]'))b.setAttribute('aria-selected',String(b.dataset.tab===next));
+    if(next==='actions'){
+      paragraph('La misma esfera de metal líquido de LOKY PC. Cambia de color con la conversación: azul en reposo, celeste cuando te escucha, violeta cuando piensa y verde agua cuando habla.');
+      paragraph('Acabado','eyebrow');
+      const g=grid();const names=['Plata','Espejo','Color'];const finishButtons=[];
+      names.forEach((n,i)=>{const b=button(n,()=>{settings.finish=i;save();finishButtons.forEach((x,j)=>x.setAttribute('aria-pressed',String(j===i)));pulse=.6;schedule();});b.setAttribute('aria-pressed',String(settings.finish===i));finishButtons.push(b);g.append(b);});
+      slider('Púas','spikes',0,1,.05);
+      slider('Brillo','glow',0,1,.05);
+      const g2=grid();
+      const drops=button(settings.drops?'Gotas: sí':'Gotas: no',()=>{settings.drops=!settings.drops;save();drops.textContent=settings.drops?'Gotas: sí':'Gotas: no';schedule();});g2.append(drops);
+      g2.append(button('Valores originales',()=>{settings={...DEFAULTS};save();renderTab('actions');}));
+      paragraph('Toca la esfera para que reaccione, arrástrala con el dedo o desliza el dedo cerca de ella: se forma una gota de metal que se funde con la esfera.','pet-notice');
+    }else{
+      const g=grid();const open=fn=>()=>{closeMenu();fn?.();};
+      g.append(button('Configuración',open(()=>document.querySelector('.feature-settings')?.click())),button('Memorias y agenda',open(()=>document.querySelector('.feature-memory')?.click())),button('Aprender idiomas',open(()=>window.LOKY_PC4_LANGUAGE_TUTOR?.open())),button('Sismos / volver',open(()=>window.LOKY_PC4_SEISMIC?.toggle())),button('Alarmas',open(()=>window.LOKY_PC4_PLANNER?.open('alarm'))),button('Transcripción',()=>showTranscript()));
+      paragraph('Conectar conversación');content.append(activation);if(activation.classList.contains('hidden'))paragraph('Dispositivo activado en este navegador. Inicia o termina la sesión desde Hablar con LOKY.');
+      paragraph('Tu acceso y tus funciones de LOKY permanecen en esta app.','pet-notice');
+    }
+  }
+  function showTranscript(){parking.append(activation);content.replaceChildren();paragraph('Transcripción de esta sesión');paragraph('Tú: '+$('userTranscript').textContent);paragraph('LOKY: '+$('lokyTranscript').textContent);content.append(button('Volver a funciones',()=>renderTab('tools')));}
+  $('petConnect').onclick=()=>openMenu('tools');
+  $('petStop').onclick=stop;
+  $('petSilence').onclick=()=>{features.silenced?features.resume():features.silence();sync();};
+
+  function sync(){
+    $('petConnection').textContent=live?.state?.desired&&live?.state?.setupReady?'CONECTADO':integrated?'MOBILE':'VISTA PREVIA';
+    const silenced=!!features?.silenced;$('petSilence').setAttribute('aria-pressed',String(silenced));$('petSilence').textContent=silenced?'Volver a hablar':'Silencio';
+    $('petConnect').classList.toggle('hidden',!$('talkButton').classList.contains('hidden'));
+    canvas.dataset.state=state;canvas.dataset.quality=quality.toFixed(2);
+  }
+  new MutationObserver(sync).observe($('talkButton'),{attributes:true,attributeFilter:['class']});
+  new MutationObserver(sync).observe($('conversationState'),{childList:true,subtree:true,characterData:true});
+  setInterval(sync,250);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){drag=null;finger.on=false;}else schedule();});
+  new ResizeObserver(()=>schedule()).observe(stage);
+
+  // La identidad visual que Gemini conoce: ya no es un perro, es la esfera.
+  const previousSend=WebSocket.prototype.send;
+  WebSocket.prototype.send=function(data){
+    if(typeof data==='string'&&data.startsWith('{"setup":')&&String(this.url||'').includes('BidiGenerateContentConstrained')){
+      try{const p=JSON.parse(data);if(p.setup&&!p.setup.sessionResumption?.handle){
+        p.setup.systemInstruction=p.setup.systemInstruction||{parts:[]};p.setup.systemInstruction.parts=p.setup.systemInstruction.parts||[];
+        p.setup.systemInstruction.parts.push({text:'Tu presencia visual en LOKY Mobile es una esfera de metal líquido, la misma de LOKY PC: cambia de color y se agita cuando escuchas, piensas y hablas. No eres una mascota ni un perro. El usuario puede tocarla o arrastrarla con el dedo.'});
+        data=JSON.stringify(p);
+      }}catch(error){console.warn('Esfera setup',error.message);}
+    }
+    return previousSend.call(this,data);
+  };
+
+  window.LokyMobilePet={act,stop,resolveState,openMenu,renderSection:renderTab,inspect:()=>({version:VERSION,ok,state,quality,frameMs:frameAvg,settings:{...settings},menuOpen:menu.open})};
+  window.LokyMobileSphereMetal=window.LokyMobilePet;
+  announce('Toca la esfera · arrástrala con el dedo');sync();schedule();
+})();
