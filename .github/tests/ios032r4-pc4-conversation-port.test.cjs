@@ -9,7 +9,7 @@ for(const needle of [
   'const MIC_BUFFER_SIZE=2048',
   'const PRE_ROLL_CHUNKS=4',
   'const START_FRAMES_IDLE=3',
-  'const START_FRAMES_BARGE=2',
+  'const START_FRAMES_BARGE=3',
   'const END_SILENCE_MS=850',
   "automaticActivityDetection:{disabled:true}",
   "activityHandling:'START_OF_ACTIVITY_INTERRUPTS'",
@@ -18,7 +18,7 @@ for(const needle of [
   "prebuiltVoiceConfig:{voiceName:'Kore'}",
   'contextWindowCompression:{slidingWindow:{}}',
   'replaySpeakingHandover(ws)',
-  'state.playbackLeakFloor*1.75',
+  'state.playbackLeakFloor*2.2',
 ]) assert(src.includes(needle),`missing ${needle}`);
 
 assert(!src.includes('interimInputTranscription'),'interim transcript must not drive Mobile chat');

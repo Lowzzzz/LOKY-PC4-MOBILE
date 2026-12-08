@@ -17,6 +17,7 @@
     }catch{}
   }
 
+  // Paso viejo (ya no se usa): pausar y reanudar el audio después de activar el micrófono.
   async function refreshWebAudioAfterMic(){
     const ctx=window.LOKY_PC4_LIVE?.state?.audioContext;
     if(!ctx||ctx.state==='closed')return;
@@ -45,7 +46,8 @@
     // Re-suspending/resuming the already-created WebAudio context after the
     // capture transition rebinds playback to the active audio session.
     setSession('play-and-record');
-    await refreshWebAudioAfterMic();
+    // Ya NO se pausa y reanuda el audio después del micrófono: en iOS actual eso deja el
+    // micrófono entregando silencio (lo mostró el diagnóstico de LOKY Mobile 0.3.6–0.3.9).
     return stream;
   };
 
@@ -58,5 +60,5 @@
 
   addEventListener('pagehide',()=>setSession('auto'));
 
-  window.LOKY_IOS_AUDIO_STABILITY={version:'0.3.2',active:true};
+  window.LOKY_IOS_AUDIO_STABILITY={version:'0.4.1',active:true,refreshAfterMic:false};
 })();

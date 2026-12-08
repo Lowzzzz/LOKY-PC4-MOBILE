@@ -1,4 +1,4 @@
-const VERSION='loky-pc4-mobile-ios-0.4.0-metal-sphere4-vol2';
+const VERSION='loky-pc4-mobile-ios-0.4.1-metal-sphere4-eco1';
 const CACHE=`${VERSION}-shell`;
 const SHELL=[
   './','./index.html','./mobile.css','./pet-mobile.css','./sphere-shell.css?v=metal3','./sphere-shell.js?v=metal5',

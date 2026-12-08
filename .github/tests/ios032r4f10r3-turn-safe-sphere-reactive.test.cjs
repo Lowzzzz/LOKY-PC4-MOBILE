@@ -29,7 +29,7 @@ for(const needle of [
 // The original sphere source stays frozen; the M2 screen uses the pet instead.
 assert(!index.includes('<script src="./sphere-mobile.js'));
 assert(index.includes('<script src="./sphere-shell.js?v=metal5"></script>'));
-assert(index.includes('<script src="./live-mobile.js?v=0.4.0vol2"></script>'));
+assert(index.includes('<script src="./live-mobile.js?v=0.4.1eco1"></script>'));
 
 assert(live.includes("const VERSION='0.3.2R4-pc4-conversation-port'"));
 assert(live.includes('const END_SILENCE_MS=850'));

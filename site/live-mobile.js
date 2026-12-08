@@ -19,7 +19,7 @@
   // Gemini automatic VAD is disabled; this owner decides real turn boundaries.
   const PRE_ROLL_CHUNKS=4;
   const START_FRAMES_IDLE=3;
-  const START_FRAMES_BARGE=2;
+  const START_FRAMES_BARGE=3;
   const END_SILENCE_MS=850; // Match the proven PC4 iOS long-pause guard; prevents mid-sentence turn cuts.
   const MIN_START_RMS=0.012;
   const MIN_BARGE_RMS=0.026;
@@ -320,6 +320,7 @@
   function startCapture(){
     if(!state.audioContext||!state.mediaStream||state.micProcessor)return;
     const ctx=state.audioContext;
+    state.captureStartedAt=Date.now();state.zeroMs=0;
     state.micSource=ctx.createMediaStreamSource(state.mediaStream);
     state.micProcessor=ctx.createScriptProcessor(MIC_BUFFER_SIZE,1,1);
     state.micMute=ctx.createGain();
@@ -332,8 +333,10 @@
       const input=event.inputBuffer.getChannelData(0);
       const level=rmsLevel(input);
       // iPhone: a veces el micrófono queda encendido pero entrega silencio absoluto (ceros exactos).
-      // Si pasa más de ~1 s así, se reconstruye el audio en el orden correcto (micrófono primero).
-      if(level===0){state.zeroMs=(state.zeroMs||0)+(input.length/ctx.sampleRate)*1000;if(state.zeroMs>1000&&!state.micRecovering&&(state.micRecoveries||0)<3){recoverSilentMic();return;}}
+      // Si pasa más de ~1 s así al arrancar, se reconstruye el audio en el orden correcto (micrófono primero).
+      // Solo en los primeros segundos y sin LOKY hablando: mientras LOKY habla, la cancelación de eco del
+      // iPhone puede dejar ceros a propósito y reconstruir ahí cortaría su voz.
+      if(level===0&&state.playing.size===0&&!state.userSpeaking&&Date.now()-(state.captureStartedAt||0)<6000){state.zeroMs=(state.zeroMs||0)+(input.length/ctx.sampleRate)*1000;if(state.zeroMs>1000&&!state.micRecovering&&(state.micRecoveries||0)<3){recoverSilentMic();return;}}
       else state.zeroMs=0;
       const chunkMs=(input.length/ctx.sampleRate)*1000;
       const pcm=floatToPcm16Bytes(downsampleTo16k(input,ctx.sampleRate));
@@ -368,7 +371,7 @@
       }
 
       const threshold=playbackActive
-        ? Math.max(MIN_BARGE_RMS,state.playbackLeakFloor*1.75,state.noiseFloor*4.0)
+        ? Math.max(MIN_BARGE_RMS,state.playbackLeakFloor*2.2,state.noiseFloor*4.0)
         : Math.max(MIN_START_RMS,state.noiseFloor*2.8);
       const framesNeeded=playbackActive?START_FRAMES_BARGE:START_FRAMES_IDLE;
 
@@ -416,7 +419,7 @@
   function outputNode(ctx){
     if(state.outGain&&state.outGain.context===ctx)return state.outGain;
     try{
-      const gain=ctx.createGain();gain.gain.value=/iPhone|iPad|iPod/i.test(navigator.userAgent)?2.4:1.3;
+      const gain=ctx.createGain();gain.gain.value=/iPhone|iPad|iPod/i.test(navigator.userAgent)?1.8:1.2;
       const limiter=ctx.createDynamicsCompressor();
       limiter.threshold.value=-6;limiter.knee.value=6;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.12;
       gain.connect(limiter);limiter.connect(ctx.destination);
