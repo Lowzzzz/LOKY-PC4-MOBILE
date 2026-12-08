@@ -296,7 +296,7 @@
       const old=state.audioContext;state.audioContext=null;
       try{await old?.close?.()}catch{}
       // Intento 1: mismas opciones; intento 2: micrófono simple (sin cancelación de eco del sistema).
-      const constraints=attempt===1
+      const constraints=attempt<3
         ?{audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:false}
         :{audio:true,video:false};
       const stream=await navigator.mediaDevices.getUserMedia(constraints);
@@ -305,6 +305,13 @@
       const AudioContextCtor=window.AudioContext||window.webkitAudioContext;
       state.audioContext=new AudioContextCtor({latencyHint:'interactive'});
       if(state.audioContext.state!=='running')await state.audioContext.resume();
+      // Igual que hacía la versión que funcionaba: con el micrófono ya activo, pausar y reanudar el audio
+      // un instante para que el iPhone devuelva el volumen normal (si no, la voz de LOKY sale muy baja).
+      try{navigator.audioSession&&(navigator.audioSession.type='play-and-record');}catch{}
+      try{await state.audioContext.suspend();}catch{}
+      await new Promise(r=>setTimeout(r,70));
+      try{await state.audioContext.resume();}catch{}
+      state.outGain=null;
       state.playCursor=0;
       startCapture();
       console.warn('LOKY mic silencio: audio reconstruido, intento '+attempt+', '+state.audioContext.sampleRate+' Hz');
@@ -331,7 +338,7 @@
       const level=rmsLevel(input);
       // iPhone: a veces el micrófono queda encendido pero entrega silencio absoluto (ceros exactos).
       // Si pasa más de ~1 s así, se reconstruye el audio en el orden correcto (micrófono primero).
-      if(level===0){state.zeroMs=(state.zeroMs||0)+(input.length/ctx.sampleRate)*1000;if(state.zeroMs>1000&&!state.micRecovering&&(state.micRecoveries||0)<2){recoverSilentMic();return;}}
+      if(level===0){state.zeroMs=(state.zeroMs||0)+(input.length/ctx.sampleRate)*1000;if(state.zeroMs>1000&&!state.micRecovering&&(state.micRecoveries||0)<3){recoverSilentMic();return;}}
       else state.zeroMs=0;
       const chunkMs=(input.length/ctx.sampleRate)*1000;
       const pcm=floatToPcm16Bytes(downsampleTo16k(input,ctx.sampleRate));
@@ -409,6 +416,20 @@
     state.playCursor=state.audioContext?.currentTime||0;
   }
 
+  // Salida de la voz de LOKY: un poco más de volumen con un limitador para que no distorsione
+  // (en el iPhone, con el micrófono activo, el sistema baja el volumen de la reproducción).
+  function outputNode(ctx){
+    if(state.outGain&&state.outGain.context===ctx)return state.outGain;
+    try{
+      const gain=ctx.createGain();gain.gain.value=/iPhone|iPad|iPod/i.test(navigator.userAgent)?2.4:1.3;
+      const limiter=ctx.createDynamicsCompressor();
+      limiter.threshold.value=-6;limiter.knee.value=6;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.12;
+      gain.connect(limiter);limiter.connect(ctx.destination);
+      state.outGain=gain;
+    }catch{state.outGain=null;return ctx.destination;}
+    return state.outGain;
+  }
+
   function playPcm24k(base64){
     const ctx=state.audioContext;
     if(!ctx||ctx.state==='closed')return;
@@ -422,7 +443,7 @@
 
     const source=ctx.createBufferSource();
     source.buffer=buffer;
-    source.connect(ctx.destination);
+    source.connect(outputNode(ctx));
 
     const now=ctx.currentTime;
     // Colchón de reproducción: cuando la voz empieza (o se quedó sin audio en cola) se deja ~120 ms

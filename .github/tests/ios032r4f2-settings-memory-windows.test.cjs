@@ -223,7 +223,7 @@ liveState.audioContext={currentTime:2,state:'running',destination:{},createBuffe
 context.state=liveState;context.ui={me:els.userTranscript,loky:element('lokyTranscript')};
 context.base64ToInt16=()=>new Int16Array(240);
 context.setState=label=>{els.conversationState.textContent=label;api.thinkingGate.sync();};
-for(const name of ['clearPlayback','playPcm24k','handleServerContent'])vm.runInContext(liveFunction(name),context);
+for(const name of ['clearPlayback','outputNode','playPcm24k','handleServerContent'])vm.runInContext(liveFunction(name),context);
 const audioPacket={modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm',data:'FAKE_PCM'}}]}};
 for(let cycle=0;cycle<10;cycle++){
   liveState.userSpeaking=false;api.resume();context.clearPlayback();
