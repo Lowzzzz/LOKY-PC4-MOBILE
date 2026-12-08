@@ -77,7 +77,7 @@ assert.equal(api.intent('ponme una alarma en cinco minutos'),false);
 assert.equal(api.intent('abre google'),false);
 
 assert(index.includes('<script src="./mobile-web-search.js?v=0.3.2r4f10r3"></script>'));
-assert(index.indexOf('live-mobile.js?v=0.3.7mic1') < index.indexOf('mobile-web-search.js?v=0.3.2r4f10r3'));
+assert(index.indexOf('live-mobile.js?v=0.3.8buf1') < index.indexOf('mobile-web-search.js?v=0.3.2r4f10r3'));
 
 assert(src.includes("const ENDPOINT=(window.LOKY_CLOUD_BASE||'https://loky-telegram.jlmontestattoo.workers.dev/m')+'/search'"));
 assert(src.includes("const DEVICE_KEY='loky_pc4_device_capability_v1'"));

@@ -28,7 +28,7 @@ assert(!/getUserMedia\s*\(/.test(earth));
 assert(!/new\s+WebSocket\s*\(/.test(earth));
 assert(!/LOKY_PC4_LIVE/.test(earth));
 
-assert(sw.includes("const VERSION='loky-pc4-mobile-ios-0.3.7-metal-sphere3-mic1'"));
+assert(sw.includes("const VERSION='loky-pc4-mobile-ios-0.3.8-metal-sphere4-buf1'"));
 for(const name of [
   'mobile-features.js','mobile-settings-plus.js','mobile-noise-guard.js',
   'mobile-seismic.js','mobile-earth-reference.js','earth-geometry-r4f6.json'

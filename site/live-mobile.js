@@ -425,8 +425,9 @@
     source.connect(ctx.destination);
 
     const now=ctx.currentTime;
-    if(state.playCursor<now)state.playCursor=now;
-    // Tiny scheduling lead avoids gaps while keeping response latency low.
+    // Colchón de reproducción: cuando la voz empieza (o se quedó sin audio en cola) se deja ~120 ms
+    // de reserva, así los pedazos que llegan un poco tarde no cortan ni hacen que la voz suba y baje.
+    if(state.playCursor<now+0.02)state.playCursor=now+0.12;
     const start=Math.max(now+0.010,state.playCursor);
     state.playCursor=start+buffer.duration;
     state.playing.add(source);

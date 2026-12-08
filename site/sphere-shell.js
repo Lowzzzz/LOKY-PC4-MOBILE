@@ -3,7 +3,7 @@
    para que Funciones, Ajustes, la activación y la conversación sigan igual. */
 (() => {
   'use strict';
-  const VERSION='0.3.6-metal-sphere3';
+  const VERSION='0.3.8-metal-sphere4';
   const $=id=>document.getElementById(id);
   const features=window.LOKY_PC4_FEATURES,live=window.LOKY_PC4_LIVE;
   const stage=document.querySelector('.pet-stage'),canvas=$('lokyMetal'),status=$('petStatus');
@@ -317,7 +317,7 @@ void main(){
   for(const kind of ['warn','error']){const orig=console[kind].bind(console);console[kind]=(...args)=>{try{const text=args.map(x=>x instanceof Error?(x.name+': '+x.message):typeof x==='object'?JSON.stringify(x):String(x)).join(' ');if(/LOKY|Live|audio|mic|token|socket|setup/i.test(text))diag(kind,text);}catch{}orig(...args);};}
   window.addEventListener('error',e=>diag('error',e.message));
   window.addEventListener('unhandledrejection',e=>diag('rejection',e.reason?.message||e.reason));
-  new MutationObserver(()=>diag('state',$('conversationState')?.textContent)).observe($('conversationState'),{childList:true,subtree:true,characterData:true});
+  let lastDiagState='';new MutationObserver(()=>{const v=$('conversationState')?.textContent;if(v!==lastDiagState){lastDiagState=v;diag('state',v);}}).observe($('conversationState'),{childList:true,subtree:true,characterData:true});
   function watchSocket(ws){
     if(ws.__lokyDiag)return;ws.__lokyDiag=1;const t=Date.now();let first=0,count=0;
     diag('ws-setup-sent',(ws.url||'').split('?')[0].split('.').pop());

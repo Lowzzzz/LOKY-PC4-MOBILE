@@ -12,7 +12,7 @@ function harness(){
  vm.createContext(c);for(const name of ['assertLive','ensureMic','startLive','startSession','stopLive','openPending','resumeSession','handleSocketMessage','failStart'])vm.runInContext(extract(name),c);
  return {c,state,sockets};
 }
-const frozen={"setupPayload": "ba759f196d6928a7b8af67e44816d3d7db5af6642c4e6324e957886d6579ccea", "startCapture": "bb54858967db8ca593a05366bda399888cc1048e9f333707bea6a163386d1343", "beginUserActivity": "5c07de9d084c4790a30b1085a23537536ed35b0a6c3969eea49b8e4183343706", "endUserActivity": "66a14072374c57afac1dda02221dd00112bf2652aff15677b98f5c67efc93077", "playPcm24k": "069c8e6da877aeae4c625859a2db1eec927bb48d0b611c9c3f24cbcf6ce729ee", "handleServerContent": "693c97d662a0306abb8861ca68a02d1c75e0d764070a21cebced6b0ed78bf1ec", "promotePending": "6480acef51674f1d346b9438a948509c62cec5e34fe6b43acec0d098e36012f1"};
+const frozen={"setupPayload": "ba759f196d6928a7b8af67e44816d3d7db5af6642c4e6324e957886d6579ccea", "startCapture": "bb54858967db8ca593a05366bda399888cc1048e9f333707bea6a163386d1343", "beginUserActivity": "5c07de9d084c4790a30b1085a23537536ed35b0a6c3969eea49b8e4183343706", "endUserActivity": "66a14072374c57afac1dda02221dd00112bf2652aff15677b98f5c67efc93077", "playPcm24k": "c061e1653f0271f7fc7cda64c50492036779c13b300c7bb43415535a24f83975", "handleServerContent": "693c97d662a0306abb8861ca68a02d1c75e0d764070a21cebced6b0ed78bf1ec", "promotePending": "6480acef51674f1d346b9438a948509c62cec5e34fe6b43acec0d098e36012f1"};
 for(const [name,hash] of Object.entries(frozen))assert.equal(require('node:crypto').createHash('sha256').update(extract(name)).digest('hex'),hash,'protected '+name);
 (async()=>{
  // Stop during audio priming must never request a microphone later.
