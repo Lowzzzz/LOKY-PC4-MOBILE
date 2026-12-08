@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const BUILD='0.5.1';
+  const BUILD='0.6.0';
   const status=document.getElementById('status');
   const fallback=document.getElementById('fallback');
   const updateButton=document.getElementById('updateButton');

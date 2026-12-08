@@ -8,7 +8,7 @@ const index=read('index.html'),shell=read('sphere-shell.js'),sw=read('sw.js'),na
 
 // La página carga la esfera y ya no carga la mascota ni la tienda.
 assert(index.includes('<canvas id="lokyMetal"'));
-assert(index.includes('<script src="./sphere-shell.js?v=pc2"></script>'));
+assert(index.includes('<script src="./sphere-shell.js?v=acc1"></script>'));
 assert(index.includes('<link rel="stylesheet" href="./sphere-shell.css?v=metal3">'));
 for(const gone of ['pet-renderer.js','pet-commands.js','pet-mobile.js','pet-store.js','pet-store-model.js','pet-store.css','id="mobilePet"','Mascota','Tienda'])
   assert(!index.includes(gone),'index.html todavía menciona '+gone);
@@ -41,8 +41,8 @@ assert(nav.includes("[['Esfera','actions'],['Funciones','tools'],['Ajustes','set
 assert(!nav.includes('window.LokyStore.open'));
 
 // Service Worker: guarda la esfera y no la mascota.
-assert(sw.includes("const VERSION='loky-pc4-mobile-ios-0.5.1-metal-sphere4-pc2'"));
-assert(sw.includes("'./sphere-shell.js?v=pc2'"));
+assert(sw.includes("const VERSION='loky-pc4-mobile-ios-0.6.0-metal-sphere4-acc1'"));
+assert(sw.includes("'./sphere-shell.js?v=acc1'"));
 for(const gone of ['pet-renderer','pet-commands','pet-store','pet-assets','store-assets','pet-mobile.js'])assert(!sw.includes(gone),'sw.js todavía guarda '+gone);
 console.log('mobile-metal-sphere: ok');
 // 0.5.0 · Controlar la PC desde el iPhone: herramienta loky_pc en Gemini y cuadro en Funciones.
@@ -52,3 +52,24 @@ assert(shell.includes("action:'ask'")&&shell.includes("action:'result'"));
 assert(shell.includes('toolResponse:{functionResponses:[{id:call.id,name:call.name,response}]}'));
 assert(shell.includes('Pedirle algo a la PC'));
 console.log('mobile-loky-pc: ok');
+// 0.6.0 · Acciones del iPhone: se arman bien los enlaces (llamar, WhatsApp, rutas, calendario…).
+{
+  const start=shell.indexOf('  const enc=encodeURIComponent;'),end=shell.indexOf('  let actionCard=null;');
+  assert(start>0&&end>start);
+  const vm=require('vm');const ctx={URL:{createObjectURL:()=>'blob:x'},Blob:class{constructor(p){this.text=p.join('')}},Date,Math,Number,String,encodeURIComponent,isNaN};
+  vm.createContext(ctx);vm.runInContext(shell.slice(start,end)+';this.buildAction=buildAction;this.icsFor=icsFor;',ctx);
+  const b=ctx.buildAction;
+  assert.strictEqual(b({tipo:'llamar',numero:'(787) 555-1234'}).url,'tel:+17875551234');
+  assert(b({tipo:'llamar'}).error);
+  assert.strictEqual(b({tipo:'whatsapp',numero:'787 555 1234',texto:'voy tarde'}).url,'https://wa.me/17875551234?text=voy%20tarde');
+  assert.strictEqual(b({tipo:'mensaje',numero:'7875551234',texto:'hola'}).url,'sms:+17875551234&body=hola');
+  assert.strictEqual(b({tipo:'waze',destino:'Plaza Las Américas'}).url,'https://waze.com/ul?q=Plaza%20Las%20Am%C3%A9ricas&navigate=yes');
+  assert(b({tipo:'mapa',destino:'Mayagüez Mall'}).url.startsWith('https://www.google.com/maps/dir/?api=1&destination='));
+  assert(b({tipo:'spotify',busqueda:'Bad Bunny'}).url.endsWith('Bad%20Bunny'));
+  const ics=ctx.icsFor({titulo:'Dentista',inicio:'2026-12-10T15:00:00-04:00',duracion_min:30});
+  assert(ics.includes('DTSTART:20261210T190000Z')&&ics.includes('DTEND:20261210T193000Z')&&ics.includes('SUMMARY:Dentista'));
+  assert(b({tipo:'calendario',titulo:'x',inicio:'no es fecha'}).error);
+  assert(b({tipo:'otra'}).error);
+  assert(shell.includes("name:'accion_iphone'"));
+  console.log('mobile-iphone-actions: ok');
+}

@@ -3,7 +3,7 @@
    para que Funciones, Ajustes, la activación y la conversación sigan igual. */
 (() => {
   'use strict';
-  const VERSION='0.5.1-metal-sphere4-pc2';
+  const VERSION='0.6.0-metal-sphere4-acciones1';
   const $=id=>document.getElementById(id);
   const features=window.LOKY_PC4_FEATURES,live=window.LOKY_PC4_LIVE;
   const stage=document.querySelector('.pet-stage'),canvas=$('lokyMetal'),status=$('petStatus');
@@ -372,6 +372,63 @@ void main(){
   const tokenFetch=window.fetch.bind(window);
   window.fetch=(input,init)=>{const url=String(input?.url||input);const p=tokenFetch(input,init);if(/\/m\/token$/.test(url))p.then(r=>diag('token',r.status)).catch(e=>diag('token-fail',e.message));return p;};
 
+  // ── Acciones del iPhone: LOKY prepara la acción y muestra un botón grande; el usuario lo toca.
+  // (iOS no deja que una app web abra otras apps sola; además así nada se llama ni se envía sin tu toque.) ──
+  const enc=encodeURIComponent;
+  const digits=t=>String(t||'').replace(/[^\d+]/g,'');
+  function phoneFor(raw){let d=digits(raw);if(!d)return '';if(d.startsWith('+'))return d;if(d.length===10)return '+1'+d;if(d.length===11&&d.startsWith('1'))return '+'+d;return d;}
+  function icsFor(a){
+    const start=new Date(a.inicio||a.fecha||Date.now()+3600e3);if(isNaN(start))return '';
+    const mins=Math.max(5,Math.min(24*60,Number(a.duracion_min)||60)),end=new Date(start.getTime()+mins*60e3);
+    const f=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+    const esc=t=>String(t||'').replace(/[\\,;]/g,m=>'\\'+m).replace(/\n/g,'\\n');
+    return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//LOKY//Mobile//ES','BEGIN:VEVENT','UID:'+Date.now()+'@loky','DTSTAMP:'+f(new Date()),'DTSTART:'+f(start),'DTEND:'+f(end),'SUMMARY:'+esc(a.titulo||a.texto||'Evento de LOKY'),a.lugar?'LOCATION:'+esc(a.lugar):'','END:VEVENT','END:VCALENDAR'].filter(Boolean).join('\r\n');
+  }
+  function buildAction(a){
+    const tipo=String(a.tipo||''),q=String(a.destino||a.busqueda||a.texto||'').trim(),txt=String(a.texto||'').trim(),tel=phoneFor(a.numero);
+    switch(tipo){
+      case 'llamar':return tel?{label:'LLAMAR',detail:a.nombre?`${a.nombre} · ${tel}`:tel,url:'tel:'+tel}:{error:'Necesito el número de teléfono (no tengo acceso a tus contactos).'};
+      case 'mensaje':return tel?{label:'ENVIAR MENSAJE',detail:(a.nombre||tel)+(txt?` · «${txt.slice(0,60)}»`:''),url:'sms:'+tel+(txt?'&body='+enc(txt):'')}:{error:'Necesito el número de teléfono para el mensaje.'};
+      case 'whatsapp':return {label:'ABRIR WHATSAPP',detail:(a.nombre||tel||'Elegir chat')+(txt?` · «${txt.slice(0,60)}»`:''),url:tel?`https://wa.me/${tel.replace('+','')}${txt?'?text='+enc(txt):''}`:`https://wa.me/?text=${enc(txt)}`};
+      case 'correo':return {label:'ESCRIBIR CORREO',detail:(a.correo||'')+(a.asunto?` · ${a.asunto}`:''),url:`mailto:${enc(a.correo||'')}?subject=${enc(a.asunto||'')}&body=${enc(txt)}`};
+      case 'mapa':return q?{label:'RUTA EN GOOGLE MAPS',detail:q,url:`https://www.google.com/maps/dir/?api=1&destination=${enc(q)}`}:{error:'¿A dónde quieres ir?'};
+      case 'waze':return q?{label:'RUTA EN WAZE',detail:q,url:`https://waze.com/ul?q=${enc(q)}&navigate=yes`}:{error:'¿A dónde quieres ir?'};
+      case 'spotify':return {label:'BUSCAR EN SPOTIFY',detail:q,url:`https://open.spotify.com/search/${enc(q)}`};
+      case 'youtube':return {label:'BUSCAR EN YOUTUBE',detail:q,url:`https://www.youtube.com/results?search_query=${enc(q)}`};
+      case 'google':return {label:'BUSCAR EN GOOGLE',detail:q,url:`https://www.google.com/search?q=${enc(q)}`};
+      case 'calendario':{const ics=icsFor(a);if(!ics)return {error:'No entendí la fecha y hora del evento.'};
+        return {label:'AGREGAR AL CALENDARIO',detail:`${a.titulo||'Evento'} · ${new Date(a.inicio||a.fecha).toLocaleString('es-PR',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}`,url:URL.createObjectURL(new Blob([ics],{type:'text/calendar'})),download:'evento-loky.ics'};}
+      default:return {error:'Esa acción no la sé hacer en el iPhone todavía.'};
+    }
+  }
+  let actionCard=null;
+  function showActionCard(act){
+    actionCard?.remove();
+    const card=document.createElement('section');card.className='loky-iphone-action';card.setAttribute('role','dialog');card.setAttribute('aria-label',act.label);
+    const title=document.createElement('strong');title.textContent=act.label;
+    const detail=document.createElement('span');detail.textContent=act.detail||'';
+    const go=document.createElement('a');go.className='loky-iphone-action-go';go.href=act.url;go.textContent='TOCA PARA ABRIR';
+    if(act.download)go.download=act.download;else if(/^https:/.test(act.url)){go.target='_blank';go.rel='noopener';}
+    const close=document.createElement('button');close.type='button';close.className='loky-iphone-action-x';close.textContent='×';close.setAttribute('aria-label','Cerrar');
+    const done=()=>{card.remove();if(actionCard===card)actionCard=null;};
+    go.addEventListener('click',()=>setTimeout(done,400));close.onclick=done;
+    card.append(close,title,detail,go);document.body.append(card);actionCard=card;
+    setTimeout(()=>{if(actionCard===card)done();},60000);
+  }
+  if(!document.getElementById('loky-iphone-action-style')){const st=document.createElement('style');st.id='loky-iphone-action-style';st.textContent=`
+    .loky-iphone-action{position:fixed;z-index:180;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(88vw,360px);padding:14px 16px 16px;border-radius:20px;border:1px solid #7fd6ff55;background:linear-gradient(150deg,#16324bf2,#0a1828f7);box-shadow:0 18px 50px #000a;color:#e6f7ff;display:grid;gap:6px;text-align:center}
+    .loky-iphone-action strong{font-size:11px;letter-spacing:.16em;color:#7fd6ff}
+    .loky-iphone-action span{font-size:14px;line-height:1.35;word-break:break-word}
+    .loky-iphone-action-go{display:block;margin-top:6px;padding:14px;border-radius:14px;background:linear-gradient(120deg,#1e9be0,#1269a6);color:#fff;font-weight:700;font-size:15px;text-decoration:none;letter-spacing:.04em}
+    .loky-iphone-action-x{position:absolute;right:8px;top:6px;width:34px;height:34px;border:0;border-radius:50%;background:#ffffff14;color:#cfe6f7;font-size:20px}`;document.head.appendChild(st);}
+  function iphoneAction(args){
+    const act=buildAction(args||{});
+    if(act.error)return {error:act.error};
+    showActionCard(act);
+    return {resultado:`Listo: en la pantalla aparece el botón «${act.label}». Dile al usuario que lo toque para abrirlo.`};
+  }
+  window.LokyIphoneActions={build:buildAction,run:iphoneAction};
+
   // Atiende las llamadas de Gemini a loky_pc en la misma conversación (sin otro micrófono ni otra conexión).
   const pcBridges=new WeakSet();
   // Gemini a veces vuelve a pedir lo mismo justo después de recibir el resultado (el volumen subía dos veces).
@@ -381,8 +438,14 @@ void main(){
   function installPcBridge(ws){
     if(pcBridges.has(ws))return;pcBridges.add(ws);
     ws.addEventListener('message',async ev=>{
-      let packet;try{let d=ev.data;if(d instanceof Blob)d=await d.text();else if(d instanceof ArrayBuffer)d=new TextDecoder().decode(d);if(typeof d!=='string'||!d.includes('loky_pc'))return;packet=JSON.parse(d);}catch{return;}
+      let packet;try{let d=ev.data;if(d instanceof Blob)d=await d.text();else if(d instanceof ArrayBuffer)d=new TextDecoder().decode(d);if(typeof d!=='string'||!(d.includes('loky_pc')||d.includes('accion_iphone')))return;packet=JSON.parse(d);}catch{return;}
       for(const call of packet.toolCall?.functionCalls||[]){
+        if(call.name==='accion_iphone'){
+          let response;try{response=iphoneAction(call.args);}catch(err){response={error:err.message};}
+          diag('iphone-action',String(call.args?.tipo||'')+' '+JSON.stringify(response).slice(0,80));
+          if(ws.readyState===WebSocket.OPEN)previousSend.call(ws,JSON.stringify({toolResponse:{functionResponses:[{id:call.id,name:call.name,response}]}}));
+          continue;
+        }
         if(call.name!=='loky_pc')continue;
         const text=String(call.args?.peticion||'').trim();
         announce('Pidiéndoselo a LOKY en la PC…');pulse=.8;schedule();diag('pc-ask',text.slice(0,80));
@@ -408,6 +471,13 @@ void main(){
         p.setup.systemInstruction=p.setup.systemInstruction||{parts:[]};p.setup.systemInstruction.parts=p.setup.systemInstruction.parts||[];
         p.setup.tools=Array.isArray(p.setup.tools)?p.setup.tools:[];
         p.setup.tools.push({functionDeclarations:[{name:'loky_pc',description:'Pide algo a LOKY en la computadora (PC) del usuario y devuelve lo que LOKY hizo. Úsalo para todo lo que se hace en la PC o con los aparatos de la casa conectados a ella: encender/apagar o controlar la TV, poner o pausar música, subir o bajar el volumen de la PC, mandar un archivo de la PC por Telegram, tomar una captura de pantalla, abrir programas, ver el estado de la PC, recordatorios o alarmas de la PC, clima o noticias que LOKY PC maneja. Pasa la petición completa en español, con los detalles que dijo el usuario. Si la PC está apagada lo indicará.',parameters:{type:'OBJECT',properties:{peticion:{type:'STRING',description:'Lo que el usuario quiere que LOKY haga en la PC, en sus propias palabras.'}},required:['peticion']}}]});
+        p.setup.tools.push({functionDeclarations:[{name:'accion_iphone',description:'Prepara una acción en el iPhone del usuario y muestra un botón grande para que él lo toque: llamar, mensaje de texto, WhatsApp, correo, ruta en Google Maps o Waze, buscar en Spotify/YouTube/Google, o agregar un evento al calendario. No tienes acceso a sus contactos: para llamar o escribir hace falta el número. Para cosas de la PC o la TV usa loky_pc, no esta.',parameters:{type:'OBJECT',properties:{
+          tipo:{type:'STRING',enum:['llamar','mensaje','whatsapp','correo','mapa','waze','spotify','youtube','google','calendario']},
+          numero:{type:'STRING',description:'Número de teléfono (llamar, mensaje, whatsapp).'},nombre:{type:'STRING',description:'Nombre de la persona, si lo dijo.'},
+          texto:{type:'STRING',description:'Texto del mensaje o del correo, o lo que se busca.'},destino:{type:'STRING',description:'Lugar o dirección (mapa, waze).'},busqueda:{type:'STRING',description:'Qué buscar (spotify, youtube, google).'},
+          correo:{type:'STRING'},asunto:{type:'STRING'},
+          titulo:{type:'STRING',description:'Título del evento (calendario).'},inicio:{type:'STRING',description:'Fecha y hora de inicio del evento en ISO 8601 con zona de Puerto Rico (-04:00), p. ej. 2026-12-10T15:00:00-04:00.'},duracion_min:{type:'NUMBER'},lugar:{type:'STRING'}},required:['tipo']}}]});
+        p.setup.systemInstruction.parts.push({text:'Para llamar, escribir, WhatsApp, correo, rutas, buscar música o videos, o agregar eventos al calendario del iPhone usa accion_iphone: aparece un botón y el usuario lo toca. Di brevemente que toque el botón. Hoy es '+new Date().toLocaleString('es-PR',{weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit'})+' (hora de Puerto Rico).'});
         p.setup.systemInstruction.parts.push({text:'Puedes controlar la PC del usuario con la herramienta loky_pc: cuando pida algo de su computadora, su TV, su música o sus archivos, llama a loky_pc UNA sola vez por pedido y espera su resultado. Mientras esperas no digas nada o di solo «un momento»; no anuncies lo que vas a hacer ni inventes el resultado. Cuando llegue, dilo una sola vez, en una frase corta, y no vuelvas a llamar a loky_pc para lo mismo salvo que el usuario lo pida de nuevo.'});
         installPcBridge(this);
         p.setup.systemInstruction.parts.push({text:'Tu presencia visual en LOKY Mobile es una esfera de metal líquido, la misma de LOKY PC: cambia de color y se agita cuando escuchas, piensas y hablas. No eres una mascota ni un perro. El usuario puede tocarla o arrastrarla con el dedo.'});
